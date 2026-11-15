@@ -5,8 +5,7 @@
 import { api, revalidate, updatedAt, watch } from './lib/cache.js';
 import { countdown, esc, money, tickClocks } from './lib/ui.js';
 
-const potOf = (b) => Number(b.potUsd ?? b.rewardAmount);
-const isPaid = (b) => Number(b.entryFeeUsd) > 0;
+const potOf = (b) => Number(b.potUsd ?? b.rewardAmount), isPaid = (b) => Number(b.entryFeeUsd) > 0;
 const FEES = { all: ['Any fee', () => true], free: ['Free', (b) => !isPaid(b)], paid: ['Paid', isPaid] };
 const SORTS = {
   ending: ['Ending soon', (a, b) => Date.parse(a.deadline) - Date.parse(b.deadline)],

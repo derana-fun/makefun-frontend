@@ -12,8 +12,7 @@ const routes = [
   [/^\/u\/([^/]+)$/, 'account', () => import('./account.js')],
   [/^/, 'board', () => import('./board.js')],
 ];
-const main = document.getElementById('app');
-const wide = matchMedia('(min-width: 1000px)');
+const main = document.getElementById('app'), wide = matchMedia('(min-width: 1000px)');
 let pageNav, paneNav, turns = 0;
 
 function showError(target, error) {
