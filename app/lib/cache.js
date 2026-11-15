@@ -27,6 +27,12 @@ export function revalidate(path) {
   return pending;
 }
 
+/** When the answer for `path` was last read from make.fun, as 'HH:MM UTC'. */
+export function updatedAt(path) {
+  const at = memo.get(path)?.at;
+  return at ? new Date(at).toISOString().slice(11, 16) + ' UTC' : '';
+}
+
 /** Stale-while-revalidate: paints the cached answer at once, then the fresh one only if it changed. */
 export async function watch(path, paint) {
   const stale = memo.get(path)?.data;

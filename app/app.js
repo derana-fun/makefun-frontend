@@ -72,6 +72,12 @@ async function route() {
   if (turn === turns) window.__shotReady = true;
 }
 
+// The header's profile finder: a handle (with or without @) opens that account's profile.
+document.getElementById('find').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const handle = e.target.handle.value.trim().replace(/^@/, '');
+  if (handle) location.hash = `#/u/${encodeURIComponent(handle)}`;
+});
 addEventListener('hashchange', route);
 wide.addEventListener('change', () => {
   main.dataset.view = '';

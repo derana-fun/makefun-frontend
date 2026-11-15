@@ -36,13 +36,15 @@ export function tickClocks() {
 
 /**
  * Draws a long list a page at a time into `body`: the first page now, each later one appended by `more` without
- * redrawing the rows above it. Returns a function that starts over with a new list (a filter's result).
+ * redrawing the rows above it, and `status` says how many are shown. Returns a function that starts over with a
+ * new list (a filter's result).
  */
-export function paginate(body, more, rowHtml, size) {
+export function paginate(body, more, rowHtml, size, status) {
   let rows = [], shown = 0;
   const next = () => {
     body.insertAdjacentHTML('beforeend', rows.slice(shown, (shown += size)).map(rowHtml).join(''));
     more.hidden = shown >= rows.length;
+    if (status) status.textContent = `Showing ${Math.min(shown, rows.length).toLocaleString()} of ${rows.length.toLocaleString()}`;
   };
   more.addEventListener('click', next);
   return (list) => {

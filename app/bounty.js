@@ -27,19 +27,16 @@ function rewardsTable(rows = []) {
     .join('')}</tbody></table>`;
 }
 
-/** Opening, each phase's end, the deadline and resolution, in order, each date once. */
+/** Opened, entries close, results: a bar filled to now between opening and deadline, each date beneath its step. */
 function timeline(b) {
-  const seen = new Set();
-  return `<dl class="dates">${[
-    ['Opened', b.opensAt ?? b.publishedAt],
-    ...(b.phases ?? []).map((p) => [`${p.title} ends`, p.endsAt]),
-    ['Entries close', b.deadline],
-    ['Resolved', b.resolvedAt],
-  ]
-    .filter(([, at]) => at && !seen.has(at) && seen.add(at))
-    .sort((x, y) => Date.parse(x[1]) - Date.parse(y[1]))
-    .map(([label, at]) => `<dt>${esc(label)}</dt><dd>${date(at)}</dd>`)
-    .join('')}</dl>`;
+  const opened = b.opensAt ?? b.publishedAt;
+  const results = b.resolvedAt ?? b.phases?.at(-1)?.endsAt;
+  const span = Date.parse(b.deadline) - Date.parse(opened);
+  const done = Math.min(1, Math.max(0, (Date.now() - Date.parse(opened)) / span));
+  const steps = [['Opened', opened], ['Entries close', b.deadline], [b.resolvedAt ? 'Resolved' : 'Results due', results]].filter(([, at]) => at);
+  return `<div class="tl"><span class="bar"><i style="width:${(done * 100).toFixed(1)}%"></i></span><dl>${steps
+    .map(([label, at]) => `<div><dt class="label">${label}</dt><dd>${date(at)}</dd></div>`)
+    .join('')}</dl></div>`;
 }
 
 export async function render(target, slug, signal) {
@@ -50,9 +47,9 @@ export async function render(target, slug, signal) {
     latest = b;
     document.title = `${b.title}, Tally`;
     const fees = Number(b.entryFeesUsd);
-    const body = `<span class="label">${esc(b.category)} bounty from ${esc(b.sponsor?.name ?? 'make.fun')}</span>
+    const body = `<span class="label"><span class="tag">${esc(b.category)}</span>by ${esc(b.sponsor?.name ?? 'make.fun')}</span>
       <h2>${esc(b.title)}</h2>
-      <p>${esc(b.summary)}</p>
+      <p class="clamp">${esc(b.summary)}</p>
       <dl class="facts">
         <div><dt class="label">Live pot</dt><dd class="big">${money(b.potUsd ?? b.rewardAmount)}</dd></div>
         <div><dt class="label">Entry fee</dt><dd>${Number(b.entryFeeUsd) ? money(b.entryFeeUsd) : 'Free'}</dd></div>
@@ -61,13 +58,16 @@ export async function render(target, slug, signal) {
       </dl>
       <div class="actions">
         <a class="btn" href="#/bounty/${encodeURIComponent(b.slug)}/leaderboard">Leaderboard</a>
-        <span class="label">${b.submissionCount.toLocaleString()} entries${fees ? `, ${money(fees)} of the pot from entry fees` : ''}</span>
+        <a class="link" href="https://make.fun/bounty/${encodeURIComponent(b.slug)}" target="_blank" rel="noopener">Enter on make.fun</a>
+        <span class="label">${b.submissionCount.toLocaleString()} entries${fees ? `, ${money(fees)} of the pot from fees` : ''}</span>
       </div>
+      ${timeline(b)}
       <h3>Rewards</h3>${rewardsTable(b.rewardsNow)}
-      <h3>Dates, UTC</h3>${timeline(b)}
       <details${asPage ? ' open' : ''}><summary>Description</summary><div class="prose">${markdown(b.description)}</div></details>
       ${b.rules ? `<details><summary>Full rules</summary><div class="prose">${markdown(b.rules)}</div></details>` : ''}`;
-    target.innerHTML = asPage ? `<div class="wrap page"><a class="link" href="#/">All live bounties</a>${body}</div>` : body;
+    target.innerHTML = asPage
+      ? `<div class="wrap page"><nav class="crumbs label" aria-label="Breadcrumb"><a class="link" href="#/">Live bounties</a> / ${esc(b.title)}</nav>${body}</div>`
+      : body;
   });
   tickClocks();
   return latest;

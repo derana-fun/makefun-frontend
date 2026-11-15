@@ -5,8 +5,9 @@ import { avatar, date, esc, money, paginate } from './lib/ui.js';
 
 function entryRow(s) {
   const c = s.competition ?? {};
-  return `<tr><td><b>${esc(s.title || 'Untitled')}</b><span class="label sub">Entered ${date(s.entered_at)}</span></td>
-    <td><a href="#/bounty/${encodeURIComponent(c.slug)}">${esc(c.title)}</a></td>
+  const bounty = `<a href="#/bounty/${encodeURIComponent(c.slug)}">${esc(c.title)}</a>`;
+  return `<tr><td><b>${esc(s.title || 'Untitled')}</b><span class="label sub"><span class="show-s">${bounty}, </span>entered ${date(s.entered_at)}</span></td>
+    <td class="hide-s">${bounty}</td>
     <td class="r">${s.placement ?? '–'}</td>
     <td class="r"><b>${s.prize_usd ? money(s.prize_usd) : ''}</b></td></tr>`;
 }
@@ -27,22 +28,24 @@ export async function render(main, handle, signal) {
   const payouts = p.payouts ?? [];
 
   main.innerHTML = `<section class="band"><div class="wrap">
-      <span class="who">${avatar(p.image ?? p.avatar, p.handle, 48)}<span><h1>${esc(p.display_name || '@' + p.handle)}</h1></span></span>
+      <span class="who">${avatar(p.image ?? p.avatar, p.handle, 48)}<span><h1>${esc(p.display_name || '@' + p.handle)}</h1>${p.display_name ? `<span>@${esc(p.handle)}</span>` : ''}</span></span>
       <dl>
+        <div><dt>Prizes won</dt><dd>${money(r.prize_usd ?? 0)}</dd></div>
         <div><dt>Entered</dt><dd>${r.competitions_entered ?? 0}</dd></div>
         <div><dt>Placed</dt><dd>${r.competitions_placed ?? 0}</dd></div>
+        <div><dt>Won</dt><dd>${r.competitions_won ?? 0}</dd></div>
+        <div><dt>Podiums</dt><dd>${r.podium_finishes ?? 0}</dd></div>
         <div><dt>Best place</dt><dd>${r.best_placement ?? '–'}</dd></div>
-        <div><dt>Prizes</dt><dd>${money(r.prize_usd ?? 0)}</dd></div>
       </dl>
     </div></section>
     <div class="wrap page">
-      <div class="actions"><span class="label">@${esc(p.handle)}, joined ${date(p.joined_at)}</span>${links.join('')}</div>
+      <div class="actions"><span class="label">Joined ${date(p.joined_at)}</span>${links.join('')}</div>
       ${p.bio ? `<p>${esc(p.bio)}</p>` : ''}
       ${payouts.length ? `<h3>Payouts</h3><table><tbody>${payouts
-        .map((x) => `<tr><td><a href="#/bounty/${encodeURIComponent(x.competition?.slug)}">${esc(x.competition?.title)}</a><span class="label sub">Place ${x.place}, paid ${x.explorer_url ? away(x.explorer_url, date(x.paid_at)) : date(x.paid_at)}</span></td><td class="r"><b>${money(x.amount_usd)}</b></td></tr>`)
+        .map((x) => `<tr><td><a href="#/bounty/${encodeURIComponent(x.competition?.slug)}">${esc(x.competition?.title)}</a><span class="label sub">Place ${x.place}, paid ${date(x.paid_at)}${x.explorer_url ? `, ${away(x.explorer_url, 'transaction')}` : ''}</span></td><td class="r"><b>${money(x.amount_usd)}</b></td></tr>`)
         .join('')}</tbody></table>` : ''}
       <h3>Entries</h3>
-      ${solutions.length ? `<table class="entries"><thead><tr><th>Entry</th><th>Bounty</th><th class="r">Place</th><th class="r">Prize</th></tr></thead><tbody></tbody></table><button class="more">Show 20 more</button>` : '<p class="note">No public entries yet.</p>'}
+      ${solutions.length ? `<table class="entries"><thead><tr><th>Entry</th><th class="hide-s">Bounty</th><th class="r">Place</th><th class="r">Prize</th></tr></thead><tbody></tbody></table><button class="more">Show 20 more</button>` : '<p class="note">No public entries yet.</p>'}
     </div>`;
 
   if (solutions.length) paginate(main.querySelector('.entries tbody'), main.querySelector('.more'), entryRow, 20)(solutions);
