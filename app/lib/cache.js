@@ -1,0 +1,44 @@
+// make.fun's public API, GET only (https://make.fun/api/openapi.json), behind one in-memory cache keyed by path:
+// a read within FRESH_MS reuses the answer with no request, concurrent reads share one request, and an older read
+// revalidates through the browser's HTTP cache (cache: 'no-cache' sends If-None-Match; make.fun answers 304 within
+// the minute). An unchanged ETag hands back the same object, so a view tells "nothing changed" with ===.
+
+export const ORIGIN = 'https://make.fun';
+const FRESH_MS = 30_000;
+const memo = new Map();
+
+export function revalidate(path) {
+  const hit = memo.get(path);
+  if (hit?.pending) return hit.pending;
+  if (hit && Date.now() - hit.at < FRESH_MS) return Promise.resolve(hit.data);
+  const pending = fetch(ORIGIN + '/api' + path, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(res.status === 404 ? 'make.fun has no such page.' : `make.fun answered ${res.status}. Try again in a moment.`);
+      const etag = res.headers.get('etag');
+      const data = hit && etag && etag === hit.etag ? hit.data : await res.json();
+      memo.set(path, { at: Date.now(), etag, data });
+      return data;
+    })
+    .catch((error) => {
+      hit ? memo.set(path, hit) : memo.delete(path);
+      throw error;
+    });
+  memo.set(path, { ...hit, pending });
+  return pending;
+}
+
+/** Stale-while-revalidate: paints the cached answer at once, then the fresh one only if it changed. */
+export async function watch(path, paint) {
+  const stale = memo.get(path)?.data;
+  if (stale) paint(stale);
+  const fresh = await revalidate(path);
+  if (fresh !== stale) paint(fresh);
+}
+
+/** The four reads, one per surface; the bounty read is shared by the bounty pane and the leaderboard's prize column. */
+export const api = {
+  board: () => '/competitions?status=open&activity=times',
+  bounty: (slug) => `/competitions/${encodeURIComponent(slug)}?submissions=summary`,
+  leaderboard: (slug) => `/competitions/${encodeURIComponent(slug)}/leaderboard?rows=first`,
+  account: (handle) => `/profiles/${encodeURIComponent(handle)}`,
+};
