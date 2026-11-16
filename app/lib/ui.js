@@ -12,12 +12,12 @@ export function date(iso) {
   return new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
 }
 
-/** '2d 4h', '3h 12m', '9m' or 'Closed', and the class that marks the last day. */
+/** '2d 4h', '3h 12m', '9m' or 'Closed', and its urgency: under a day, under three days, or later. */
 function timeLeft(iso) {
   const ms = Date.parse(iso) - Date.now();
-  if (ms <= 0) return ['Closed', ''];
+  if (ms <= 0) return ['Closed', 'later'];
   const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
-  return [d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`, ms < 864e5 ? 'urgent' : ''];
+  return [d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`, ms < 864e5 ? 'urgent' : ms < 3 * 864e5 ? 'soon' : 'later'];
 }
 
 /** A countdown that tickClocks() keeps current. */

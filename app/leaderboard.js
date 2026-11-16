@@ -47,9 +47,9 @@ export async function render(main, slug, signal) {
     </div></section>
     <div class="wrap page">
       <nav class="crumbs label" aria-label="Breadcrumb"><a class="link" href="#/">Live bounties</a> / <a class="link" href="#/bounty/${encodeURIComponent(slug)}">${esc(title)}</a> / Leaderboard</nav>
-      <div class="actions"><input type="search" placeholder="Filter by entry or handle" aria-label="Filter entries"><span class="label status"></span><span class="label">${esc(phase.title ?? '')} phase${phase.placements_held ? ', places unofficial until the results publish' : ''}</span></div>
+      <div class="actions"><input type="search" placeholder="Filter by entry or handle" aria-label="Filter entries"><span class="label status"></span><span class="label">${PAGE_SIZE} rows a page, Show more adds the next</span><span class="label">${esc(phase.title ?? '')} phase${phase.placements_held ? ', places unofficial until the results publish' : ''}</span></div>
       ${rows.length ? '' : `<p class="note">${phase.scores_visible === false ? 'Scores are held until the results publish.' : 'No ranked entries yet.'}</p>`}
-      <table><thead><tr><th>Place</th><th>Entry</th><th class="r">${esc(column?.title ?? 'Score')}</th><th class="r">Prize now</th></tr></thead><tbody></tbody></table>
+      <table><thead><tr><th>Place</th><th>Entry</th><th class="r">${esc(column?.title ?? 'Score')}${column?.source?.endsWith('_micro') ? ', ± its 90% range' : ''}</th><th class="r">Prize now</th></tr></thead><tbody></tbody></table>
       <button class="more">Show ${PAGE_SIZE} more</button>
     </div>`;
 

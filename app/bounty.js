@@ -34,7 +34,7 @@ function timeline(b) {
   const span = Date.parse(b.deadline) - Date.parse(opened);
   const done = Math.min(1, Math.max(0, (Date.now() - Date.parse(opened)) / span));
   const steps = [['Opened', opened], ['Entries close', b.deadline], [b.resolvedAt ? 'Resolved' : 'Results due', results]].filter(([, at]) => at);
-  return `<div class="tl"><span class="bar"><i style="width:${(done * 100).toFixed(1)}%"></i></span><dl>${steps
+  return `<div class="tl"><span class="label">Entry window ${Math.round(done * 100)}% gone</span><span class="bar"><i style="width:${(done * 100).toFixed(1)}%"></i></span><dl>${steps
     .map(([label, at]) => `<div><dt class="label">${label}</dt><dd>${date(at)}</dd></div>`)
     .join('')}</dl></div>`;
 }
@@ -57,10 +57,10 @@ export async function render(target, slug, signal) {
         <div><dt class="label">Status</dt><dd class="small">${stage(b)}</dd></div>
       </dl>
       <div class="actions">
-        <a class="btn" href="#/bounty/${encodeURIComponent(b.slug)}/leaderboard">Leaderboard</a>
-        <a class="link" href="https://make.fun/bounty/${encodeURIComponent(b.slug)}" target="_blank" rel="noopener">Enter on make.fun</a>
-        <span class="label">${b.submissionCount.toLocaleString()} entries${fees ? `, ${money(fees)} of the pot from fees` : ''}</span>
+        <a class="btn" href="https://make.fun/bounty/${encodeURIComponent(b.slug)}" target="_blank" rel="noopener">Enter on make.fun</a>
+        <a class="btn field" href="#/bounty/${encodeURIComponent(b.slug)}/leaderboard">Leaderboard, ${b.submissionCount.toLocaleString()} entries</a>
       </div>
+      ${fees ? `<p class="label">${money(b.rewardAmount)} reward plus ${money(fees)} paid in entry fees so far.</p>` : ''}
       ${timeline(b)}
       <h3>Rewards</h3>${rewardsTable(b.rewardsNow)}
       <details${asPage ? ' open' : ''}><summary>Description</summary><div class="prose">${markdown(b.description)}</div></details>

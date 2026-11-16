@@ -15,8 +15,8 @@ const SORTS = {
 
 function row(b, maxPot) {
   return `<a class="row" href="#/bounty/${encodeURIComponent(b.slug)}" data-slug="${esc(b.slug)}">
-    <span class="what"><span class="t">${esc(b.title)}</span><span class="label"><span class="tag">${esc(b.category)}</span>${Object.keys(b.rewards ?? {}).length} paid places, by ${esc(b.sponsor?.name ?? 'make.fun')}</span></span>
     <span class="pot"><b data-pot>${money(potOf(b))}</b><span class="bar" title="Share of the largest live pot"><i style="width:${((potOf(b) / maxPot) * 100).toFixed(1)}%"></i></span></span>
+    <span class="what"><span class="t">${esc(b.title)}</span><span class="label"><span class="tag">${esc(b.category)}</span>${Object.keys(b.rewards ?? {}).length} paid places, by ${esc(b.sponsor?.name ?? 'make.fun')}</span></span>
     <span><span class="label cell">Fee</span>${Number(b.entryFeeUsd) ? money(b.entryFeeUsd) : 'Free'}</span>
     <span><span class="label cell">Time left</span>${countdown(b.deadline)}</span>
     <span><span class="label cell">Entries</span><span data-entries>${b.submissionCount.toLocaleString()}</span></span>
@@ -74,7 +74,7 @@ export async function render(main, _param, signal) {
           <div class="tabs" role="group" aria-label="Sort bounties">${Object.entries(SORTS)
             .map(([k, [label]]) => `<button data-sort="${k}" aria-pressed="${k === sort}">${label}</button>`)
             .join('')}<span class="label legend"><i></i>Bar: share of the largest live pot</span></div>
-          <div class="row head label"><span>Bounty</span><span>Live pot</span><span>Fee</span><span>Time left</span><span>Entries</span></div>
+          <div class="row head label"><span>Live pot</span><span>Bounty</span><span>Fee</span><span>Time left</span><span>Entries</span></div>
           <div class="rows">${live.map((b) => row(b, maxPot)).join('') || '<p class="note">No bounty is taking entries right now. New ones open most days.</p>'}</div>
         </section>
         <aside class="pane" id="detail" aria-label="Open bounty"></aside>

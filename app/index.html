@@ -12,7 +12,8 @@
  * axes: light/grotesk-sans/cool · posture: full-palette · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: S, a list could be any board; set the open bounty beside the ledger so pot, fee, rewards and dates read in one view */
 :root{--paper:oklch(97.5% .005 90);--paper-2:oklch(94.2% .006 90);--ink:oklch(19% .022 266);--ink-2:oklch(31% .02 266);--muted:oklch(46% .016 266);--rule:oklch(87.5% .008 90);--field:oklch(44% .2 266);--field-ink:oklch(97.5% .005 90);--mark:oklch(52% .215 29);--focus:oklch(46% .2 266);--sans:"Helvetica Neue",Helvetica,Arial,sans-serif;--t-xs:13px;--t-sm:14px;--t-md:16px;--t-lg:19px;--t-xl:23px;--t-2xl:28px;--t-3xl:33px;--dur:.12s}
-@media (prefers-color-scheme:dark){:root{--paper:oklch(17% .02 266);--paper-2:oklch(22% .022 266);--ink:oklch(95% .006 90);--ink-2:oklch(85% .01 90);--muted:oklch(72% .015 266);--rule:oklch(30% .02 266);--field:oklch(42% .19 266);--mark:oklch(68% .19 29);--focus:oklch(75% .14 266)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:oklch(17% .02 266);--paper-2:oklch(22% .022 266);--ink:oklch(95% .006 90);--ink-2:oklch(85% .01 90);--muted:oklch(72% .015 266);--rule:oklch(30% .02 266);--field:oklch(42% .19 266);--mark:oklch(68% .19 29);--focus:oklch(75% .14 266)}}
+:root[data-theme=dark]{--paper:oklch(17% .02 266);--paper-2:oklch(22% .022 266);--ink:oklch(95% .006 90);--ink-2:oklch(85% .01 90);--muted:oklch(72% .015 266);--rule:oklch(30% .02 266);--field:oklch(42% .19 266);--mark:oklch(68% .19 29);--focus:oklch(75% .14 266)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{overflow-x:clip}
@@ -65,17 +66,19 @@ p{margin:8px 0;max-width:65ch}
 button{font:500 var(--t-sm)/1 var(--sans);color:var(--muted);background:none;border:0;padding:0;min-height:40px;cursor:pointer;transition:color var(--dur) ease-out}
 button:hover{color:var(--ink)}
 button:disabled,input:disabled{opacity:.4;cursor:not-allowed}
-button[aria-pressed=true]{color:var(--mark);text-decoration:underline 2px;text-underline-offset:6px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 112px 52px 64px 56px;gap:12px;align-items:center;padding:8px 8px;border-bottom:1px solid var(--rule);font-size:var(--t-sm)}
+button[aria-pressed=true]{color:var(--ink);text-decoration:underline 2px var(--field);text-underline-offset:6px}
+.row{display:grid;grid-template-columns:104px minmax(0,1fr) 52px 72px 56px;gap:12px;align-items:center;padding:8px 8px;border-bottom:1px solid var(--rule);font-size:var(--t-sm)}
 .row.head{padding-top:4px;padding-bottom:4px;align-items:end}
-.row[aria-current]{background:var(--paper-2);box-shadow:inset 3px 0 var(--mark)}
+.row[aria-current]{background:var(--paper-2);box-shadow:inset 4px 0 var(--field)}
 .row .label.cell{display:none}
 .sub{display:block}
 .t{display:block;font-size:var(--t-md);font-weight:700;letter-spacing:-.01em;line-height:1.2}
-.pot b{font-size:var(--t-md)}
+.pot b{font-size:var(--t-lg);letter-spacing:-.02em;color:var(--field)}
 .bar{display:block;height:4px;margin-top:4px;background:var(--rule)}
 .bar i{display:block;height:100%;background:var(--field)}
-.urgent{color:var(--mark)}
+.urgent{color:var(--mark);font-weight:700}
+.soon{font-weight:700}
+.later{color:var(--muted)}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
 .facts dd{margin:0;font-size:var(--t-lg);font-weight:700;letter-spacing:-.01em;line-height:1.15}
 .facts dd.small{font-size:var(--t-md)}
@@ -83,6 +86,8 @@ button[aria-pressed=true]{color:var(--mark);text-decoration:underline 2px;text-u
 .actions{display:flex;gap:24px;align-items:center}
 .btn{display:inline-flex;align-items:center;min-height:40px;padding:0 20px;background:var(--ink);color:var(--paper);font-size:var(--t-sm);font-weight:500;transition:background-color var(--dur) ease-out}
 .btn:hover{background:var(--ink-2);color:var(--paper)}
+.btn.field{background:var(--field);color:var(--field-ink)}
+.btn.field:hover{opacity:.9;color:var(--field-ink)}
 .link{font-size:var(--t-sm);font-weight:500;text-decoration:underline 1px;text-underline-offset:4px}
 table{width:100%;border-collapse:collapse;font-size:var(--t-sm)}
 td,th{padding:8px 12px 8px 0;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
@@ -106,7 +111,7 @@ input{font:inherit;color:inherit;background:none;border:0;border-bottom:1px soli
 .page{padding-top:24px;padding-bottom:64px}
 @media (max-width:999px){.split{grid-template-columns:minmax(0,1fr)}.pane{display:none}}
 .page>.link{display:block;width:fit-content;margin-bottom:16px}
-@media (max-width:640px){.wrap{padding:0 16px}header nav a,.legend,.hide-s{display:none}.show-s{display:inline}header nav input{min-width:0;width:150px}.brand small{max-width:96px;line-height:1.2}.band dd{font-size:var(--t-lg)}.tabs{gap:20px}button{white-space:nowrap}.band dl{margin:0;gap:24px}.row{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;padding:12px 0}.row .what,.row .pot{grid-column:1/-1}.row.head{display:none}.row .label.cell{display:block}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}input{min-width:0;width:100%}}
+@media (max-width:640px){.wrap{padding:0 16px}header nav a,.legend,.hide-s{display:none}.show-s{display:inline}header nav input{min-width:0;width:120px}header nav{gap:12px}header .wrap{gap:12px}.brand small{max-width:84px;line-height:1.15;font-size:11px}.band dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}.band dd{font-size:var(--t-lg)}.tabs{gap:20px}button{white-space:nowrap}.band dl{margin:0;gap:24px}.row{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px;padding:12px 0}.row .what,.row .pot{grid-column:1/-1}.row.head{display:none}.row .label.cell{display:block}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}input{min-width:0;width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script type="module" src="/app.js"></script>
@@ -116,8 +121,9 @@ input{font:inherit;color:inherit;background:none;border:0;border-bottom:1px soli
 <a class="brand" href="#/"><b>Tally</b><small>Unofficial make.fun client</small></a>
 <nav><a href="#/">Live bounties</a>
 <form id="find" role="search">
-<input name="handle" placeholder="Find a profile by handle" aria-label="Find a profile by handle" autocomplete="off">
-</form></nav>
+<input name="handle" placeholder="Find a profile" aria-label="Find a profile by handle" autocomplete="off">
+</form>
+<button id="theme" type="button" aria-label="Switch between light and dark">Dark</button></nav>
 </div></header>
 <main id="app">
 <div class="wrap"><p class="note">Loading bounties…</p><noscript>Tally reads make.fun’s live API and needs JavaScript.</noscript></div>

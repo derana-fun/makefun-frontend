@@ -77,6 +77,25 @@ document.getElementById('find').addEventListener('submit', (e) => {
   const handle = e.target.handle.value.trim().replace(/^@/, '');
   if (handle) location.hash = `#/u/${encodeURIComponent(handle)}`;
 });
+// The theme switch: follows the system until pressed, then remembers the choice in this browser.
+const themeButton = document.getElementById('theme');
+function setTheme(theme) {
+  if (theme) document.documentElement.dataset.theme = theme;
+  const dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  themeButton.textContent = dark ? 'Light' : 'Dark';
+}
+try {
+  setTheme(localStorage.getItem('theme'));
+} catch {
+  setTheme(null);
+}
+themeButton.addEventListener('click', () => {
+  const next = themeButton.textContent.toLowerCase();
+  setTheme(next);
+  try {
+    localStorage.setItem('theme', next);
+  } catch {}
+});
 addEventListener('hashchange', route);
 wide.addEventListener('change', () => {
   main.dataset.view = '';
