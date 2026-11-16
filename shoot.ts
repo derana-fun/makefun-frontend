@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-type Shot = { file: string; path: string; viewport: { width: number; height: number; scale?: number; mobile?: boolean } };
+type Shot = { file: string; path: string; via?: string; viewport: { width: number; height: number; scale?: number; mobile?: boolean } };
 
 const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(name);
@@ -56,11 +56,20 @@ for (const shot of shots) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }, sessionId);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] }, sessionId);
   await send('Page.enable', {}, sessionId);
-  await send('Page.navigate', { url: new URL(shot.path, base).href }, sessionId);
-  for (let i = 0; i < 100; i++) {
-    const { result } = await send('Runtime.evaluate', { expression: 'window.__shotReady === true' }, sessionId);
-    if (result.value) break;
-    await sleep(200);
+  const ready = async () => {
+    for (let i = 0; i < 100; i++) {
+      const { result } = await send('Runtime.evaluate', { expression: 'window.__shotReady === true' }, sessionId);
+      if (result.value) break;
+      await sleep(200);
+    }
+  };
+  // `via` opens a first route, then moves to `path` inside the same page so the in-memory cache is reused.
+  await send('Page.navigate', { url: new URL(shot.via ?? shot.path, base).href }, sessionId);
+  await ready();
+  if (shot.via) {
+    await send('Runtime.evaluate', { expression: `location.hash = ${JSON.stringify(shot.path)}` }, sessionId);
+    await sleep(100);
+    await ready();
   }
   await sleep(600); // let avatars finish decoding
   const format = shot.file.endsWith('.png') ? 'png' : 'jpeg';
