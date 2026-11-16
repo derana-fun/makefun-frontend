@@ -55,6 +55,29 @@ export function paginate(body, more, rowHtml, size, status) {
   };
 }
 
+// The header's theme switch (wired with the first view): follows the system until pressed, then remembers the
+// choice in this browser; storage that throws (a private window) only loses the memory.
+{
+  const button = document.querySelector('header .theme');
+  const show = (theme) => {
+    if (theme) document.documentElement.dataset.theme = theme;
+    const dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    button.textContent = dark ? 'Light' : 'Dark';
+  };
+  try {
+    show(localStorage.getItem('theme'));
+  } catch {
+    show(null);
+  }
+  button.addEventListener('click', () => {
+    const next = button.textContent.toLowerCase();
+    show(next);
+    try {
+      localStorage.setItem('theme', next);
+    } catch {}
+  });
+}
+
 // A picture that fails to load (a moved avatar) is hidden rather than shown broken.
 addEventListener('error', (e) => e.target instanceof HTMLImageElement && (e.target.style.visibility = 'hidden'), true);
 
