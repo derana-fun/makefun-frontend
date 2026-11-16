@@ -9,7 +9,7 @@
 const routes = [
   [/^\/bounty\/([^/]+)\/leaderboard$/, 'leaderboard', () => import('./leaderboard.js')],
   [/^\/bounty\/([^/]+)$/, 'bounty', () => import('./bounty.js')],
-  [/^\/u\/([^/]+)$/, 'account', () => import('./account.js')],
+  [/^\/u\/([^/]+)$/, 'profile', () => import('./profile.js')],
   [/^/, 'board', () => import('./board.js')],
 ];
 const main = document.getElementById('app'), wide = matchMedia('(min-width: 1000px)');
@@ -44,10 +44,13 @@ async function openPane(slug) {
   slug = board.select(main, slug);
   if (!pane || !slug) return;
   pane.scrollTop = 0;
+  // Re-read the board for the row's pot and entries: inside the freshness window this is answered from memory.
+  const { api, revalidateWithEtag } = await import('./lib/etag-cache.js');
+  revalidateWithEtag(api.board()).then((d) => nav.signal.aborted || board.patchRowsInPlace(main, d), () => {});
   try {
     const bounty = await (await import('./bounty.js')).render(pane, slug, nav.signal);
     // The bounty read is often a few seconds fresher than the board's: carry its pot and entries into the row.
-    if (bounty && !nav.signal.aborted) board.patch(main, { items: [bounty] });
+    if (bounty && !nav.signal.aborted) board.patchRowsInPlace(main, { items: [bounty] });
   } catch (error) {
     if (!nav.signal.aborted) showError(pane, error);
   }
@@ -60,6 +63,7 @@ async function route() {
   const [pattern, name, load] = routes.find(([re]) => re.test(path));
   const param = decodeURIComponent(path.match(pattern)[1] ?? '');
   try {
+    (await import('./lib/etag-cache.js')).resetViewStats();
     if (wide.matches && (name === 'board' || name === 'bounty')) await openPane(param);
     else await openPage(name, load, param);
   } catch (error) {

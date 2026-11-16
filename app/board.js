@@ -2,8 +2,20 @@
 // fee, time left and entries, beside a pane the router fills with the open bounty. One request paints it. The sort
 // lives in the URL (?sort=pot) and reorders the rows already drawn; a refresh each minute patches pots and entry
 // counts in place; selecting a row only moves the mark; the countdowns tick on their own (lib/ui.js tickClocks).
-import { api, revalidate, updatedAt, watch } from './lib/cache.js';
+import { api, revalidateWithEtag, updatedAt, watch } from './lib/etag-cache.js';
 import { countdown, esc, money, tickClocks } from './lib/ui.js';
+
+/** Writes new pots and entry counts into the rows on screen, leaving everything else as drawn. */
+export function patchRowsInPlace(main, data) {
+  for (const b of data.items) {
+    const el = main.querySelector(`.row[data-slug="${CSS.escape(b.slug)}"]`);
+    if (!el) continue;
+    el.querySelector('[data-pot]').textContent = money(potOf(b));
+    el.querySelector('[data-entries]').textContent = b.submissionCount.toLocaleString();
+  }
+  const stamp = main.querySelector('[data-updated]');
+  if (stamp) stamp.textContent = updatedAt(api.board());
+}
 
 const potOf = (b) => Number(b.potUsd ?? b.rewardAmount), isPaid = (b) => Number(b.entryFeeUsd) > 0;
 const FEES = { all: ['Any fee', () => true], free: ['Free', (b) => !isPaid(b)], paid: ['Paid', isPaid] };
@@ -23,18 +35,6 @@ function row(b, maxPot) {
   </a>`;
 }
 
-/** Writes new pots and entry counts into the rows on screen, leaving everything else as drawn. */
-export function patch(main, data) {
-  for (const b of data.items) {
-    const el = main.querySelector(`.row[data-slug="${CSS.escape(b.slug)}"]`);
-    if (!el) continue;
-    el.querySelector('[data-pot]').textContent = money(potOf(b));
-    el.querySelector('[data-entries]').textContent = b.submissionCount.toLocaleString();
-  }
-  const stamp = main.querySelector('[data-updated]');
-  if (stamp) stamp.textContent = updatedAt(api.board());
-}
-
 /** Marks the open bounty's row (the first one when none is named) and returns its slug. */
 export function select(main, slug) {
   for (const el of main.querySelectorAll('.row[aria-current]')) el.removeAttribute('aria-current');
@@ -48,7 +48,7 @@ export async function render(main, _param, signal) {
   let drawn = false;
   await watch(api.board(), (data) => {
     if (signal.aborted) return;
-    if (drawn) return patch(main, data);
+    if (drawn) return patchRowsInPlace(main, data);
     drawn = true;
     const wanted = new URLSearchParams(location.hash.split('?')[1]).get('sort');
     let sort = wanted in SORTS ? wanted : 'ending';
@@ -104,6 +104,6 @@ export async function render(main, _param, signal) {
     });
   });
   tickClocks();
-  const timer = setInterval(() => revalidate(api.board()).then((d) => signal.aborted || patch(main, d), () => {}), 60_000);
+  const timer = setInterval(() => revalidateWithEtag(api.board()).then((d) => signal.aborted || patchRowsInPlace(main, d), () => {}), 60_000);
   signal.addEventListener('abort', () => clearInterval(timer));
 }

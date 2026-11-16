@@ -1,8 +1,8 @@
 // A bounty: title and summary, the live pot, entry fee, time left and status, its leaderboard link, the rewards table
 // (places paying the same grouped into one row, each with its share of the entry fees), its dates, then the
 // description and the rules folded away. On a wide screen it fills the board's side pane; on a phone it is a page.
-// One request (?submissions=summary leaves out the entry list), shared with the leaderboard through lib/cache.js.
-import { api, watch } from './lib/cache.js';
+// One request (?submissions=summary leaves out the entry list), shared with the leaderboard through lib/etag-cache.js.
+import { api, watch } from './lib/etag-cache.js';
 import { markdown } from './lib/markdown.js';
 import { countdown, date, esc, money, tickClocks } from './lib/ui.js';
 

@@ -6,16 +6,39 @@
 export const ORIGIN = 'https://make.fun';
 const FRESH_MS = 30_000;
 const memo = new Map();
+const viewStats = { requests: 0, unchanged: 0, fromMemory: 0 };
 
-export function revalidate(path) {
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** Writes the header's line from the real counts, nothing else. */
+function showStats() {
+  const el = document.getElementById('perf');
+  if (el) el.textContent = `this view: ${plural(viewStats.requests, 'request', 'requests')} · ${viewStats.unchanged} unchanged (ETag) · ${viewStats.fromMemory} from memory`;
+}
+
+function countRead(kind) {
+  viewStats[kind]++;
+  showStats();
+}
+
+/** Starts the counts over when a route begins loading. */
+export function resetViewStats() {
+  viewStats.requests = viewStats.unchanged = viewStats.fromMemory = 0;
+  showStats();
+}
+
+export function revalidateWithEtag(path) {
   const hit = memo.get(path);
-  if (hit?.pending) return hit.pending;
-  if (hit && Date.now() - hit.at < FRESH_MS) return Promise.resolve(hit.data);
+  if (hit?.pending) return countRead('fromMemory'), hit.pending;
+  if (hit && Date.now() - hit.at < FRESH_MS) return countRead('fromMemory'), Promise.resolve(hit.data);
+  countRead('requests');
   const pending = fetch(ORIGIN + '/api' + path, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) })
     .then(async (res) => {
       if (!res.ok) throw new Error(res.status === 404 ? 'make.fun has no such page.' : `make.fun answered ${res.status}. Try again in a moment.`);
       const etag = res.headers.get('etag');
-      const data = hit && etag && etag === hit.etag ? hit.data : await res.json();
+      const same = hit && etag && etag === hit.etag;
+      if (same) countRead('unchanged');
+      const data = same ? hit.data : await res.json();
       memo.set(path, { at: Date.now(), etag, data });
       return data;
     })
@@ -37,7 +60,7 @@ export function updatedAt(path) {
 export async function watch(path, paint) {
   const stale = memo.get(path)?.data;
   if (stale) paint(stale);
-  const fresh = await revalidate(path);
+  const fresh = await revalidateWithEtag(path);
   if (fresh !== stale) paint(fresh);
 }
 

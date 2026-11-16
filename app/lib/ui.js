@@ -1,5 +1,26 @@
 // Formatting and list helpers shared by the views. Every API string goes through esc() before it reaches innerHTML.
-import { ORIGIN } from './cache.js';
+import { ORIGIN } from './etag-cache.js';
+
+/**
+ * Draws a long list a page at a time into `body`: the first page now, each later one appended by `more` without
+ * redrawing the rows above it, and `status` says how many are shown. Returns a function that starts over with a
+ * new list (a filter's result).
+ */
+export function paginateRows(body, more, rowHtml, size, status) {
+  let rows = [], shown = 0;
+  const next = () => {
+    body.insertAdjacentHTML('beforeend', rows.slice(shown, (shown += size)).map(rowHtml).join(''));
+    more.hidden = shown >= rows.length;
+    if (status) status.textContent = `Showing ${Math.min(shown, rows.length).toLocaleString()} of ${rows.length.toLocaleString()}`;
+  };
+  more.addEventListener('click', next);
+  return (list) => {
+    rows = list;
+    shown = 0;
+    body.textContent = '';
+    next();
+  };
+}
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -32,27 +53,6 @@ export function tickClocks() {
   clock ??= setInterval(() => {
     for (const el of document.querySelectorAll('[data-deadline]')) [el.textContent, el.className] = timeLeft(el.dataset.deadline);
   }, 30_000);
-}
-
-/**
- * Draws a long list a page at a time into `body`: the first page now, each later one appended by `more` without
- * redrawing the rows above it, and `status` says how many are shown. Returns a function that starts over with a
- * new list (a filter's result).
- */
-export function paginate(body, more, rowHtml, size, status) {
-  let rows = [], shown = 0;
-  const next = () => {
-    body.insertAdjacentHTML('beforeend', rows.slice(shown, (shown += size)).map(rowHtml).join(''));
-    more.hidden = shown >= rows.length;
-    if (status) status.textContent = `Showing ${Math.min(shown, rows.length).toLocaleString()} of ${rows.length.toLocaleString()}`;
-  };
-  more.addEventListener('click', next);
-  return (list) => {
-    rows = list;
-    shown = 0;
-    body.textContent = '';
-    next();
-  };
 }
 
 // The header's theme switch (wired with the first view): follows the system until pressed, then remembers the

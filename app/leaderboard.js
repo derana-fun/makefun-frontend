@@ -1,10 +1,10 @@
 // A bounty's leaderboard. One read of ?rows=first gives the top 10 whole and every other row in brief (thousands of
 // rows in a few hundred KB); the prize column comes from the bounty, usually already cached by its pane. Rows draw
-// PAGE_SIZE at a time with paginate(), and the filter redraws only the table body.
-import { api, revalidate, updatedAt } from './lib/cache.js';
-import { avatar, date, esc, money, paginate } from './lib/ui.js';
+// LEADERBOARD_PAGE_SIZE at a time with paginateRows(), and the filter redraws only the table body.
+import { api, revalidateWithEtag, updatedAt } from './lib/etag-cache.js';
+import { avatar, date, esc, money, paginateRows } from './lib/ui.js';
 
-const PAGE_SIZE = 50;
+export const LEADERBOARD_PAGE_SIZE = 50;
 
 /** The rank key's value as people read it: a win rate in millionths as a percentage with a bar, else the API's own display. */
 function score(column, row) {
@@ -16,7 +16,7 @@ function score(column, row) {
 }
 
 export async function render(main, slug, signal) {
-  const [board, bounty] = await Promise.all([revalidate(api.leaderboard(slug)), revalidate(api.bounty(slug)).catch(() => null)]);
+  const [board, bounty] = await Promise.all([revalidateWithEtag(api.leaderboard(slug)), revalidateWithEtag(api.bounty(slug)).catch(() => null)]);
   if (signal.aborted) return;
   const title = board.competition?.title ?? bounty?.title ?? slug;
   document.title = `Leaderboard, ${title}, Tally`;
@@ -37,7 +37,7 @@ export async function render(main, slug, signal) {
   </tr>`;
 
   main.innerHTML = `<section class="band"><div class="wrap">
-      <h1>Leaderboard</h1>
+      <h1>Leaderboard, ${esc(title)}</h1>
       <dl>
         <div><dt>Ranked</dt><dd>${rows.length.toLocaleString()}</dd></div>
         <div><dt>Live pot</dt><dd>${bounty ? money(bounty.potUsd ?? bounty.rewardAmount) : '–'}</dd></div>
@@ -47,13 +47,13 @@ export async function render(main, slug, signal) {
     </div></section>
     <div class="wrap page">
       <nav class="crumbs label" aria-label="Breadcrumb"><a class="link" href="#/">Live bounties</a> / <a class="link" href="#/bounty/${encodeURIComponent(slug)}">${esc(title)}</a> / Leaderboard</nav>
-      <div class="actions"><input type="search" placeholder="Filter by entry or handle" aria-label="Filter entries"><span class="label status"></span><span class="label">${PAGE_SIZE} rows a page, Show more adds the next</span><span class="label">${esc(phase.title ?? '')} phase${phase.placements_held ? ', places unofficial until the results publish' : ''}</span></div>
+      <div class="actions"><input type="search" placeholder="Filter by entry or handle" aria-label="Filter entries"><span class="label status"></span><span class="label">${LEADERBOARD_PAGE_SIZE} rows a page, Show more adds the next</span><span class="label">${esc(phase.title ?? '')} phase${phase.placements_held ? ', places unofficial until the results publish' : ''}</span></div>
       ${rows.length ? '' : `<p class="note">${phase.scores_visible === false ? 'Scores are held until the results publish.' : 'No ranked entries yet.'}</p>`}
       <table><thead><tr><th>Place</th><th>Entry</th><th class="r">${esc(column?.title ?? 'Score')}${column?.source?.endsWith('_micro') ? ', ± its 90% range' : ''}</th><th class="r">Prize now</th></tr></thead><tbody></tbody></table>
-      <button class="more">Show ${PAGE_SIZE} more</button>
+      <button class="more">Show ${LEADERBOARD_PAGE_SIZE} more</button>
     </div>`;
 
-  const show = paginate(main.querySelector('tbody'), main.querySelector('.more'), row, PAGE_SIZE, main.querySelector('.status'));
+  const show = paginateRows(main.querySelector('tbody'), main.querySelector('.more'), row, LEADERBOARD_PAGE_SIZE, main.querySelector('.status'));
   show(rows);
   main.querySelector('input').addEventListener('input', (e) => {
     const q = e.target.value.trim().toLowerCase();

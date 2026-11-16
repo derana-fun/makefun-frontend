@@ -1,7 +1,9 @@
-// An account's public profile: who it is and its links, its record, its entries (20 at a time with paginate()) and
+// An account's public profile: who it is and its links, its record, its entries (PROFILE_PAGE_SIZE at a time with paginateRows()) and
 // its payouts, each linked to its transaction on the explorer. One request.
-import { api, revalidate } from './lib/cache.js';
-import { avatar, date, esc, money, paginate } from './lib/ui.js';
+import { api, revalidateWithEtag } from './lib/etag-cache.js';
+import { avatar, date, esc, money, paginateRows } from './lib/ui.js';
+
+const PROFILE_PAGE_SIZE = 20;
 
 function entryRow(s) {
   const c = s.competition ?? {};
@@ -13,7 +15,7 @@ function entryRow(s) {
 }
 
 export async function render(main, handle, signal) {
-  const p = await revalidate(api.account(handle));
+  const p = await revalidateWithEtag(api.account(handle));
   if (signal.aborted) return;
   document.title = `@${p.handle}, Tally`;
   const r = p.record ?? {};
@@ -45,8 +47,8 @@ export async function render(main, handle, signal) {
         .map((x) => `<tr><td><a href="#/bounty/${encodeURIComponent(x.competition?.slug)}">${esc(x.competition?.title)}</a><span class="label sub">Place ${x.place}, paid ${date(x.paid_at)}${x.explorer_url ? `, ${away(x.explorer_url, 'transaction')}` : ''}</span></td><td class="r"><b>${money(x.amount_usd)}</b></td></tr>`)
         .join('')}</tbody></table>` : ''}
       <h3>Entries</h3>
-      ${solutions.length ? `<table class="entries"><thead><tr><th>Entry</th><th class="hide-s">Bounty</th><th class="r">Place</th><th class="r">Prize</th></tr></thead><tbody></tbody></table><button class="more">Show 20 more</button>` : '<p class="note">No public entries yet.</p>'}
+      ${solutions.length ? `<table class="entries"><thead><tr><th>Entry</th><th class="hide-s">Bounty</th><th class="r">Place</th><th class="r">Prize</th></tr></thead><tbody></tbody></table><button class="more">Show ${PROFILE_PAGE_SIZE} more</button>` : '<p class="note">No public entries yet.</p>'}
     </div>`;
 
-  if (solutions.length) paginate(main.querySelector('.entries tbody'), main.querySelector('.more'), entryRow, 20)(solutions);
+  if (solutions.length) paginateRows(main.querySelector('.entries tbody'), main.querySelector('.more'), entryRow, PROFILE_PAGE_SIZE)(solutions);
 }
