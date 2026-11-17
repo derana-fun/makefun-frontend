@@ -50,7 +50,7 @@ function topTen(board) {
     .join('')}</tbody></table>`;
 }
 
-export async function render(target, slug, signal) {
+export async function showBounty(target, slug, signal) {
   const asPage = target.id === 'app';
   let latest, board;
   // Read beside the bounty, not before it: the pane paints first and the top 10 fills in when this lands.

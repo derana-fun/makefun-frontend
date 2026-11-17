@@ -1,8 +1,8 @@
 // A bounty's leaderboard. One read of ?rows=first gives the top 10 whole and every other row in brief (thousands of
 // rows in a few hundred KB); the prize column comes from the bounty, usually already cached by its pane. Rows draw
-// LEADERBOARD_PAGE_SIZE at a time with paginateRows(), and the filter redraws only the table body.
+// LEADERBOARD_PAGE_SIZE at a time with windowRows(), and the filter redraws only the table body.
 import { api, revalidateWithEtag, updatedAt } from './lib/etag-cache.js';
-import { avatar, date, esc, money, paginateRows, proof } from './lib/ui.js';
+import { avatar, date, esc, money, windowRows, proof } from './lib/ui.js';
 
 export const LEADERBOARD_PAGE_SIZE = 50;
 
@@ -15,7 +15,7 @@ function score(column, row) {
   return `${(row.value / 1e4).toFixed(1)}%${spread}<span class="bar"><i style="width:${(row.value / 1e4).toFixed(1)}%"></i></span>`;
 }
 
-export async function render(main, slug, signal) {
+export async function showLeaderboard(main, slug, signal) {
   const [board, bounty] = await Promise.all([revalidateWithEtag(api.leaderboard(slug)), revalidateWithEtag(api.bounty(slug)).catch(() => null)]);
   if (signal.aborted) return;
   const title = board.competition?.title ?? bounty?.title ?? slug;
@@ -53,7 +53,7 @@ export async function render(main, slug, signal) {
       <button class="more">Show ${LEADERBOARD_PAGE_SIZE} more</button>
     </div>`;
 
-  const show = paginateRows(main.querySelector('tbody'), main.querySelector('.more'), row, LEADERBOARD_PAGE_SIZE, main.querySelector('.status'));
+  const show = windowRows(main.querySelector('tbody'), main.querySelector('.more'), row, LEADERBOARD_PAGE_SIZE, main.querySelector('.status'));
   let matching = rows;
   const report = () => proof(`On screen: ${main.querySelectorAll('tbody tr').length.toLocaleString()} of ${matching.length.toLocaleString()} rows in the DOM (${LEADERBOARD_PAGE_SIZE} at a time) · filtering redraws only the table body`);
   main.querySelector('.more').addEventListener('click', report);

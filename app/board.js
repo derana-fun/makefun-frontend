@@ -17,7 +17,7 @@ export function describeScreen(main) {
 }
 
 /** Measured change against the first read of this visit: per row, in the open bounty's pane and in the band. */
-function showChanges(main) {
+export function showChanges(main) {
   if (!base) return;
   const now = [...main.querySelectorAll('.row[data-slug]')].map((el) => [el, base.items.get(el.dataset.slug), el.dataset.slug]);
   let entries = 0, pots = 0;
@@ -76,7 +76,7 @@ export function select(main, slug) {
   return slug || el?.dataset.slug;
 }
 
-export async function render(main, _param, signal) {
+export async function showBoard(main, _param, signal) {
   document.title = 'Live bounties, Tally';
   let drawn = false;
   await watch(api.board(), (data) => {

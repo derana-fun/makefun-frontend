@@ -1,7 +1,7 @@
-// An account's public profile: who it is and its links, its record, its entries (PROFILE_PAGE_SIZE at a time with paginateRows()) and
+// An account's public profile: who it is and its links, its record, its entries (PROFILE_PAGE_SIZE at a time with windowRows()) and
 // its payouts, each linked to its transaction on the explorer. One request.
 import { api, revalidateWithEtag } from './lib/etag-cache.js';
-import { avatar, date, esc, money, paginateRows, proof } from './lib/ui.js';
+import { avatar, date, esc, money, windowRows, proof } from './lib/ui.js';
 
 const PROFILE_PAGE_SIZE = 20;
 
@@ -14,7 +14,7 @@ function entryRow(s) {
     <td class="r"><b>${s.prize_usd ? money(s.prize_usd) : ''}</b></td></tr>`;
 }
 
-export async function render(main, handle, signal) {
+export async function showProfile(main, handle, signal) {
   const p = await revalidateWithEtag(api.account(handle));
   if (signal.aborted) return;
   document.title = `@${p.handle}, Tally`;
@@ -51,7 +51,7 @@ export async function render(main, handle, signal) {
     </div>`;
 
   const report = () => proof(`On screen: ${main.querySelectorAll('.entries tbody tr').length} of ${solutions.length} entries (${PROFILE_PAGE_SIZE} at a time), ${payouts.length} payouts · one request`);
-  if (solutions.length) paginateRows(main.querySelector('.entries tbody'), main.querySelector('.more'), entryRow, PROFILE_PAGE_SIZE)(solutions);
+  if (solutions.length) windowRows(main.querySelector('.entries tbody'), main.querySelector('.more'), entryRow, PROFILE_PAGE_SIZE)(solutions);
   main.querySelector('.more')?.addEventListener('click', report);
   report();
 }

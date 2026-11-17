@@ -6,7 +6,7 @@ import { ORIGIN } from './etag-cache.js';
  * redrawing the rows above it, and `status` says how many are shown. Returns a function that starts over with a
  * new list (a filter's result).
  */
-export function paginateRows(body, more, rowHtml, size, status) {
+export function windowRows(body, more, rowHtml, size, status) {
   let rows = [], shown = 0;
   const next = () => {
     body.insertAdjacentHTML('beforeend', rows.slice(shown, (shown += size)).map(rowHtml).join(''));

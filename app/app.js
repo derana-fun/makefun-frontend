@@ -45,7 +45,7 @@ async function openPage(name, load, param) {
   main.innerHTML = `<div class="wrap page" aria-busy="true">${'<div class="skeleton"></div>'.repeat(6)}</div>`;
   scrollTo(0, 0);
   const view = await load();
-  await view.render(main, param, pageNav.signal);
+  await view['show' + name[0].toUpperCase() + name.slice(1)](main, param, pageNav.signal);
   if (!pageNav.signal.aborted) main.dataset.view = name;
 }
 
@@ -63,8 +63,8 @@ async function openPane(slug) {
   const { api, revalidateWithEtag } = await import('./lib/etag-cache.js');
   revalidateWithEtag(api.board()).then((d) => nav.signal.aborted || board.patchRowsInPlace(main, d), () => {});
   try {
-    await (await import('./bounty.js')).render(pane, slug, nav.signal);
-    if (!nav.signal.aborted) board.describeScreen(main);
+    await (await import('./bounty.js')).showBounty(pane, slug, nav.signal);
+    if (!nav.signal.aborted) board.showChanges(main), board.describeScreen(main);
   } catch (error) {
     if (!nav.signal.aborted) showError(pane, error);
   }
