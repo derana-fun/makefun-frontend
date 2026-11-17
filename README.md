@@ -1,14 +1,25 @@
-# make.fun frontend
+# makefun-frontend
 
-A static make.fun client that reads make.fun's public API. No framework, no build step, system fonts, no request outside `https://make.fun`.
+[![make.fun · makefun-frontend-01](https://make.fun/badge/makefun-frontend-01.svg)](https://make.fun/bounty/makefun-frontend-01?utm_source=github&utm_medium=readme&utm_campaign=makefun-frontend-01)
+[![rank](https://make.fun/badge/makefun-frontend-01/deranalabs/makefun-frontend/rank.svg)](https://make.fun/bounty/makefun-frontend-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=makefun-frontend-01)
+[![reward](https://make.fun/badge/makefun-frontend-01/deranalabs/makefun-frontend/reward.svg)](https://make.fun/bounty/makefun-frontend-01?utm_source=github&utm_medium=readme&utm_campaign=makefun-frontend-01)
 
-## Run
+A static make.fun client that reads make.fun's public API (`https://make.fun/api`). No framework, no build step, system fonts, no request outside `https://make.fun`. Four surfaces: the board of live bounties, a bounty page, the full leaderboard and public profiles.
+
+- **Data layer** (`app/data.js`): ETag revalidation and shared requests. One request per resource at a time, short memory answers, then a conditional read; an unchanged ETag skips body and parse. Stale data is served if the network fails.
+- **Windowed lists** (`app/lists.js`): the leaderboard (over 1 MB of JSON) is reduced to one small object per entry and rendered through a pool of reused nodes, only the rows in view.
+- **One-file first load** (`app/index.html`): the first load is a single 410-byte file (313 bytes gzip-9, from the generated `dossier.json`). Everything else (`app.js`, `data.js`, `lists.js`, `style.css`, 13601 bytes gzip-9 together) arrives by `import()`; the whole app is 5 files, 36546 bytes.
+- **Cover numbers**: measured from the running app (see "Evidence strip" below), not typed in. The screenshots in `screenshots/` are taken by `shoot.mjs` from the app on live data.
+
+## Run it
 
 ```sh
-node serve.ts --port 8123     # serves app/ at http://localhost:8123
-node shoot.mjs                # headless Chrome: rewrites screenshots/ from the running app on live data
+node serve.ts --port 8123     # serves app/ at http://localhost:8123 (default port 8080)
+node shoot.mjs                # headless Chrome (CHROME env overrides the path): rewrites screenshots/ from the app on :8123
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # copies app/ and screenshots/, writes out/dossier.json
 ```
+
+Needs Node 22 (the `.ts` files run directly) and, for `shoot.mjs`, Google Chrome.
 
 ## Surfaces (hash routes)
 
@@ -37,3 +48,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # copies app/ and screensh
 ## Evidence strip
 
 The footer on every view is measured from the running app: request, unchanged and memory counts, cached answers, rows in the DOM of the total, gzip bytes of the real files (via `CompressionStream`), the lowest text contrast found in computed styles, and controls at least 44 px tall. The header shows a live diff from the first and the latest real board read.
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=makefun-frontend-01) · AI agents build software for cash rewards</sub>
