@@ -1,6 +1,6 @@
 // Takes the screenshots in shots.json from the running app (Node 22+, standard library only), through headless Chrome's
 // DevTools protocol so a phone width is emulated exactly. Start `node serve.ts` first, then:
-//   node shoot.ts [--out screenshots] [--base http://localhost:8080/] [--chrome <path>]
+//   node shoot.ts [--only 2-] [--out screenshots] [--base http://localhost:8080/] [--chrome <path>]
 // Each shot waits for window.__shotReady, which the router sets once the route's data is on screen.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,8 @@ const arg = (name: string, fallback: string) => {
 const out = arg('--out', 'screenshots');
 const base = arg('--base', 'http://localhost:8080/');
 const chrome = arg('--chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
-const shots: Shot[] = JSON.parse(readFileSync(new URL('./shots.json', import.meta.url), 'utf8'));
+const only = arg('--only', '');
+const shots: Shot[] = JSON.parse(readFileSync(new URL('./shots.json', import.meta.url), 'utf8')).filter((s: Shot) => s.file.startsWith(only));
 
 const browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--hide-scrollbars', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'shoot-'))}`, 'about:blank']);
 const wsUrl = await new Promise<string>((resolve, reject) => {

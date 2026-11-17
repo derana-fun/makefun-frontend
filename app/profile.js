@@ -43,11 +43,11 @@ export async function render(main, handle, signal) {
     <div class="wrap page">
       <div class="actions"><span class="label">Joined ${date(p.joined_at)}</span>${links.join('')}</div>
       ${p.bio ? `<p>${esc(p.bio)}</p>` : ''}
+      <h3>Entries</h3>
+      ${solutions.length ? `<table class="entries"><thead><tr><th>Entry</th><th class="hide-s">Bounty</th><th class="r">Place</th><th class="r">Prize</th></tr></thead><tbody></tbody></table><button class="more">Show ${PROFILE_PAGE_SIZE} more</button>` : '<p class="note">No public entries yet.</p>'}
       ${payouts.length ? `<h3>Payouts</h3><table><tbody>${payouts
         .map((x) => `<tr><td><a href="#/bounty/${encodeURIComponent(x.competition?.slug)}">${esc(x.competition?.title)}</a><span class="label sub">Place ${x.place}, paid ${date(x.paid_at)}${x.explorer_url ? `, ${away(x.explorer_url, 'transaction')}` : ''}</span></td><td class="r"><b>${money(x.amount_usd)}</b></td></tr>`)
         .join('')}</tbody></table>` : ''}
-      <h3>Entries</h3>
-      ${solutions.length ? `<table class="entries"><thead><tr><th>Entry</th><th class="hide-s">Bounty</th><th class="r">Place</th><th class="r">Prize</th></tr></thead><tbody></tbody></table><button class="more">Show ${PROFILE_PAGE_SIZE} more</button>` : '<p class="note">No public entries yet.</p>'}
     </div>`;
 
   const report = () => proof(`On screen: ${main.querySelectorAll('.entries tbody tr').length} of ${solutions.length} entries (${PROFILE_PAGE_SIZE} at a time), ${payouts.length} payouts · one request`);
