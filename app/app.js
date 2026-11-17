@@ -12,6 +12,19 @@ const routes = [
   [/^\/u\/([^/]+)$/, 'profile', () => import('./profile.js')],
   [/^/, 'board', () => import('./board.js')],
 ];
+// The page ships as index.html alone: the header, the footer and every view are drawn from here, after one inline import().
+document.querySelector('header').innerHTML = `<div class="wrap">
+<a class="brand" href="#/"><b>Tally</b><small>Unofficial make.fun client</small></a>
+<span id="perf" aria-live="off"></span>
+<nav><a href="#/">Live bounties</a>
+<form id="find" role="search">
+<input name="handle" placeholder="Find a profile" aria-label="Find a profile by handle" autocomplete="off">
+</form>
+<button class="theme" type="button" aria-label="Switch between light and dark">Dark</button></nav>
+</div>`;
+// The footer's first-load size is measured, not typed: the bytes the browser received for index.html (the gzip size when the server gzips).
+const sent = performance.getEntriesByType('navigation')[0]?.encodedBodySize;
+document.querySelector('footer').textContent = `First load: 1 file${sent ? `, ${sent.toLocaleString()} B gzip` : ''} · stylesheet and views by import() · ETag/304-revalidated cache, counted in the header · rows patched in place · paginated leaderboard`;
 // The stylesheet is a file of its own so the first load stays small; the first route waits for it, so nothing paints unstyled.
 const css = new Promise((done) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/style.css', onload: done, onerror: done })));
 const main = document.getElementById('app'), wide = matchMedia('(min-width: 1000px)');
