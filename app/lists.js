@@ -76,7 +76,7 @@ export async function showProfile(handle, t, cur) {
   page.innerHTML = `<a class=back href="#/">← Board</a>
 <div class="head prof">${av}<div><h1>${esc(p.display_name || p.handle)}</h1><p class=muted>@${esc(p.handle)} · joined ${utc(p.joined_at)}${p.house ? ' · house account' : ''}</p>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}<p class=links>${links.join(' ')}</p></div></div>
 <div class=tiles>${stat('Entered', int(r.competitions_entered))}${stat('Placed', int(r.competitions_placed))}${stat('Won', int(r.competitions_won))}${stat('Prizes', money(r.prize_usd))}</div>
-<div class=card><h2>Entries <span class=muted>${sols.length}</span></h2><ul class=list id=sols>${sols.slice(0, shown).map(solRow).join('') || '<li class=muted>No entries yet.</li>'}</ul><button id=more type=button ${sols.length > shown ? '' : 'hidden'}>Show more entries</button></div>
+<div class=card><h2>Entries <span class=muted>${sols.length}</span></h2><ul class=list id=sols data-total="${sols.length}">${sols.slice(0, shown).map(solRow).join('') || '<li class=muted>No entries yet.</li>'}</ul><button id=more type=button ${sols.length > shown ? '' : 'hidden'}>Show more entries</button></div>
 <div class=card><h2>Payouts <span class=muted>${pay.length}</span></h2><ul class=list>${pay.map((x) => `<li><span>${esc(x.competition ? x.competition.title : '')}</span><span class=muted>${utc(x.paid_at)} · place #${x.place}</span><span class=num>${money(x.amount_usd)} ${link(x.explorer_url, 'tx') }</span></li>`).join('') || '<li class=muted>No payouts yet.</li>'}</ul></div>`;
   $('#more', page).onclick = (e) => { shown += 12; $('#sols', page).innerHTML = sols.slice(0, shown).map(solRow).join(''); e.target.hidden = sols.length <= shown; proof(); };
 }

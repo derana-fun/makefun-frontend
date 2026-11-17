@@ -11,7 +11,8 @@ export function revalidate(path, shape = (x) => x, force = false) {
   if (flight.has(path)) return flight.get(path);
   const p = (async () => {
     stats.req++;
-    const r = await fetch(API + path, hit && hit.etag ? { headers: { 'If-None-Match': hit.etag } } : undefined);
+    let r;
+    try { r = await fetch(API + path, hit && hit.etag ? { headers: { 'If-None-Match': hit.etag } } : undefined); } catch (e) { if (hit) { stats.last = 'stale'; return hit.v; } throw e; }
     if (r.status === 304 && hit) { stats.h304++; stats.last = '304'; hit.at = Date.now(); return hit.v; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const text = await r.text();

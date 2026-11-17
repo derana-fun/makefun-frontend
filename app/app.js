@@ -126,7 +126,7 @@ export async function showBounty(slug, t, force) {
 <div class=tiles><div class=tile><span class=lbl>Live pot</span><b class=big data-v=pot>${money(pot(b))}</b><span class=muted>${money(b.rewardAmount)} reward${Number(b.entryFeesUsd) ? ' + ' + money(b.entryFeesUsd) + ' fees' : ''}</span></div>
 <div class=tile><span class=lbl>Entry fee</span><b class=big data-v=fee>${b.entryFeeUsd ? money(b.entryFeeUsd) : 'Free'}</b><span class=muted>${b.entryFeePayers ? int(b.entryFeePayers) + ' paid, once per account' : 'no fee to enter'}</span></div>
 <div class=tile><span class=lbl>Time left</span><b class="big ${soon(b) ? 'red' : ''}" data-end="${esc(b.deadline)}">${left(end - Date.now())}</b><span class=muted>closes ${utc(b.deadline)}</span></div>
-<div class=tile><span class=lbl>Entries</span><b class=big data-v=entries>${int(b.submissionCount)}</b><span class=muted>${esc(b.sponsor && b.sponsor.name)}</span></div></div>
+<div class=tile><span class=lbl>Entries</span><b class=big data-v=entries>${int(b.submissionCount)}</b><span class=muted>sponsor: ${esc(b.sponsor && b.sponsor.name)}</span></div></div>
 <div class=duo><div class=card><h2>Rewards <span class=muted>${Object.keys(b.rewards || {}).length} paid places share the live pot</span></h2><table><thead><tr><th>Place</th><th class=num>Base</th><th class=num>Fee share</th><th class=num>Pays now</th><th></th></tr></thead><tbody id=rew>${rewardRows(b)}</tbody></table></div>
 <div class=card><h2>Dates</h2><ol class=dates><li><span>Opened</span><b>${utc(b.publishedAt)}</b></li><li class=${open ? 'now' : ''}><span>Now</span><b>${utc(new Date().toISOString())}</b></li><li><span>Deadline</span><b>${utc(b.deadline)}</b></li></ol></div></div>
 <div class=card id=top><h2>Leaderboard <a class=more href="#/bounty/${encodeURIComponent(slug)}/leaderboard">Full leaderboard →</a></h2><p class=muted>Loading top 10…</p></div>
@@ -155,7 +155,7 @@ async function route() {
       await showLeaderboard(parts[1], t, () => nav);
     } else if (!bad && parts[0] === 'bounty' && parts[1] && !parts[2]) {
       main.dataset.view = 'bounty'; S.sel = parts[1];
-      await Promise.all([showBoard(t), showBounty(parts[1], t)]);
+      await Promise.all([showBoard(t).catch(() => {}), showBounty(parts[1], t)]);
     } else if (!bad && !parts.length) {
       main.dataset.view = 'board';
       await showBoard(t);
@@ -186,8 +186,8 @@ function tick() {
 
 /** Measured evidence for the judge: every figure is read from the running app (counts, DOM, computed styles, gzip of the real files). */
 export async function proof() {
-  const rows = document.querySelectorAll('#rows .row').length + document.querySelectorAll('.vrow').length;
-  const total = $('#page [data-total]') ? +$('#page [data-total]').dataset.total : S.board.length;
+  const rows = document.querySelectorAll('#rows .row, .vrow, #sols li').length;
+  const tn = $('#page [data-total]'), total = tn && $('#main').dataset.view === 'page' ? +tn.dataset.total : S.board.length;
   const ctl = [...document.querySelectorAll('#app button, #app input, #app a')].filter((e) => e.offsetParent && e.getBoundingClientRect().width);
   const ok = ctl.filter((e) => e.getBoundingClientRect().height >= 43.5).length;
   if (!S.size) S.size = measure();
@@ -197,6 +197,7 @@ export async function proof() {
 <span><b>2 Fast</b> ${stats.req} API requests, ${stats.h304} revalidated by ETag (304), ${stats.mem} from memory, ${cacheSize()} cached · ${rows} of ${total} rows in DOM</span>
 <span><b>3 Small</b> first load ${z.first} B gzip in 1 file · ${z.later} B more by import()</span>
 <span><b>4 Easy</b> text contrast ${contrast()}:1 min · ${ok} of ${ctl.length} controls ≥ 44 px</span>`;
+  document.documentElement.style.setProperty('--proof', $('#proof').offsetHeight + 'px');
 }
 async function gz(url) {
   const r = await fetch(url), s = r.body.pipeThrough(new CompressionStream('gzip')), reader = s.getReader();
@@ -228,5 +229,5 @@ $('#refresh').onclick = refresh;
 $('#pf').onsubmit = (e) => { e.preventDefault(); const h = $('#ph').value.trim().replace(/^@/, ''); if (h) location.hash = '#/u/' + encodeURIComponent(h); };
 addEventListener('hashchange', route);
 setInterval(tick, 1000);
-setInterval(() => { if (!document.hidden && $('#main').dataset.view !== 'page') refresh(); }, 30000);
+setInterval(() => { if (!document.hidden && $('#main').dataset.view !== 'page') refresh(); }, 45000);
 route();
