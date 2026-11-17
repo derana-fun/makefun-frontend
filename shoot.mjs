@@ -36,7 +36,7 @@ for (const s of shots) {
   await ev(`location.hash = ${JSON.stringify(s.path)}`);
   await cdp('Page.reload');
   await sleep(800); await ready(); await sleep(1500);
-  if (s.refresh) { await sleep(wait * 1000); await ev(`document.querySelector('#refresh').click()`); await sleep(2500); }
+  if (s.refresh) { await sleep(wait * 1000); await ev(`document.querySelector('#refresh').click()`); await sleep(6000); }
   if (!s.mobile && s.path.endsWith('leaderboard')) { await ev(`document.querySelector('.vbox').scrollTop = 0`); await sleep(300); }
   const errs = await ev('0');
   const { data } = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 72 });

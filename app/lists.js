@@ -48,8 +48,7 @@ export async function showLeaderboard(slug, t, cur) {
     $('#lcount', page).textContent = `${box.querySelectorAll('.vrow').length} rows in the DOM of ${int(rows.length)}${rows.length !== lb.rows.length ? ' matching (of ' + int(lb.rows.length) + ')' : ''}.`;
     $('#lcount', page).dataset.total = rows.length;
   };
-  let raf = 0;
-  box.onscroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+  box.onscroll = draw; // scroll events already arrive at most once a frame
   $('#lq', page).oninput = (e) => { q = e.target.value.trim().toLowerCase(); rows = q ? lb.rows.filter((r) => r.handle.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : lb.rows; box.scrollTop = 0; draw(); proof(); };
   window.pageRefresh = async () => { const nl = await getLeaderboard(slug, true); if (cur() !== t) return; lb.rows = nl.rows; rows = q ? nl.rows.filter((r) => r.handle.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : nl.rows; draw(); };
   draw();

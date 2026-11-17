@@ -46,7 +46,7 @@ td a,.more,.list a{display:inline-flex;align-items:center;min-height:44px}
 .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mu);font-weight:600}
 .big{font-size:26px;line-height:1.15}.tile .muted{font-size:12.5px}
 .card{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin-bottom:12px}
-.duo{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}.duo .card{margin-bottom:12px}
+.duo{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;align-items:start}.dates.strip{display:flex;gap:16px;padding:4px 14px}.strip li{flex:1;border-left:3px solid var(--ln);margin:6px 0}.duo .card{margin-bottom:12px}
 table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:var(--mu);font-weight:600;padding:4px 6px}th.num{text-align:right}
 td{padding:2px 6px;border-top:1px solid var(--ln)}td.pl{font-weight:700;white-space:nowrap}
 .barc{width:26%}.barc i{display:block;height:10px;border-radius:5px;background:var(--ac)}
@@ -70,6 +70,8 @@ td{padding:2px 6px;border-top:1px solid var(--ln)}td.pl{font-weight:700;white-sp
  main,main[data-view=page]{display:block;height:auto}#board,#pane,#page{overflow:visible}main{padding-bottom:230px}
  main[data-view=board] #pane,main[data-view=bounty] #board{display:none}
  #pane .back{display:inline-flex}
+ .brand{flex:1}#refresh{order:2}#pf{order:3;flex:1 1 100%}#pf input{flex:1;width:auto}#live{order:4;flex:1 1 100%;font-size:12px}
+ .dates.strip{display:block}
  .tiles{grid-template-columns:1fr 1fr}.duo{grid-template-columns:1fr}.top{position:static}
  .c{grid-template-columns:1fr 1fr}
  .vhead{display:none}.vbox{height:62vh}

@@ -127,9 +127,9 @@ export async function showBounty(slug, t, force) {
 <div class=tile><span class=lbl>Entry fee</span><b class=big data-v=fee>${b.entryFeeUsd ? money(b.entryFeeUsd) : 'Free'}</b><span class=muted>${b.entryFeePayers ? int(b.entryFeePayers) + ' paid, once per account' : 'no fee to enter'}</span></div>
 <div class=tile><span class=lbl>Time left</span><b class="big ${soon(b) ? 'red' : ''}" data-end="${esc(b.deadline)}">${left(end - Date.now())}</b><span class=muted>closes ${utc(b.deadline)}</span></div>
 <div class=tile><span class=lbl>Entries</span><b class=big data-v=entries>${int(b.submissionCount)}</b><span class=muted>sponsor: ${esc(b.sponsor && b.sponsor.name)}</span></div></div>
+<ol class="dates strip card"><li><span>Opened</span><b>${utc(b.publishedAt)}</b></li><li class=${open ? 'now' : ''}><span>Now</span><b>${utc(new Date().toISOString())}</b></li><li><span>Deadline</span><b>${utc(b.deadline)}</b></li></ol>
 <div class=duo><div class=card><h2>Rewards <span class=muted>${Object.keys(b.rewards || {}).length} paid places share the live pot</span></h2><table><thead><tr><th>Place</th><th class=num>Base</th><th class=num>Fee share</th><th class=num>Pays now</th><th></th></tr></thead><tbody id=rew>${rewardRows(b)}</tbody></table></div>
-<div class=card><h2>Dates</h2><ol class=dates><li><span>Opened</span><b>${utc(b.publishedAt)}</b></li><li class=${open ? 'now' : ''}><span>Now</span><b>${utc(new Date().toISOString())}</b></li><li><span>Deadline</span><b>${utc(b.deadline)}</b></li></ol></div></div>
-<div class=card id=top><h2>Leaderboard <a class=more href="#/bounty/${encodeURIComponent(slug)}/leaderboard">Full leaderboard →</a></h2><p class=muted>Loading top 10…</p></div>
+<div class=card id=top><h2>Leaderboard <a class=more href="#/bounty/${encodeURIComponent(slug)}/leaderboard">Full leaderboard →</a></h2><p class=muted>Loading top 10…</p></div></div>
 <div class="card desc"><h2>Description</h2>${md(b.description || '')}</div>`;
   const lb = await getLeaderboard(slug).catch(() => null);
   if (t !== nav || pane.dataset.slug !== slug) return;
