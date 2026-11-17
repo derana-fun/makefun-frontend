@@ -2,7 +2,7 @@
 // (places paying the same grouped into one row, each with its share of the entry fees), its dates, then the
 // description and the rules folded away. On a wide screen it fills the board's side pane; on a phone it is a page.
 // One request (?submissions=summary leaves out the entry list), shared with the leaderboard through lib/etag-cache.js.
-import { api, revalidateWithEtag, watch } from './lib/etag-cache.js';
+import { api, cached, revalidateWithEtag, watch } from './lib/etag-cache.js';
 import { markdown } from './lib/markdown.js';
 import { avatar, countdown, date, esc, money, tickClocks } from './lib/ui.js';
 
@@ -59,8 +59,12 @@ export async function render(target, slug, signal) {
     const slot = target.querySelector('.top');
     if (slot && !signal.aborted) slot.innerHTML = topTen(b);
   }, () => {});
-  await watch(api.bounty(slug), (b) => {
+  await watch(api.bounty(slug), (read) => {
     if (signal.aborted) return;
+    // The board and the bounty are cached separately and the board is often the newer read: pot and entries only grow
+    // while entries are open, so the larger pair is the later one. The rewards table is the bounty's own.
+    const row = cached(api.board())?.items.find((i) => i.slug === slug);
+    const b = row && Number(row.potUsd) > Number(read.potUsd) ? { ...read, potUsd: row.potUsd, entryFeesUsd: row.entryFeesUsd, submissionCount: row.submissionCount } : read;
     latest = b;
     document.title = `${b.title}, Tally`;
     const fees = Number(b.entryFeesUsd);
@@ -74,6 +78,7 @@ export async function render(target, slug, signal) {
         <div><dt class="label">Time left</dt><dd>${countdown(b.deadline)}</dd></div>
         <div><dt class="label">Status</dt><dd class="small">${stage(b)}</dd></div>
       </dl>
+      <p class="label" data-live="${esc(b.slug)}"></p>
       <div class="actions">
         <a class="btn" href="https://make.fun/bounty/${encodeURIComponent(b.slug)}" target="_blank" rel="noopener">Enter on make.fun</a>
         <a class="btn field" href="#/bounty/${encodeURIComponent(b.slug)}/leaderboard">Leaderboard, ${b.submissionCount.toLocaleString()} entries</a>

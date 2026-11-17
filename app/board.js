@@ -5,13 +5,34 @@
 import { api, revalidateWithEtag, updatedAt, watch } from './lib/etag-cache.js';
 import { countdown, esc, money, proof, tickClocks } from './lib/ui.js';
 
-let patches = 0;
+let patches = 0, base;
+
+const signed = (n, fmt = String) => (n < 0 ? '−' : '+') + fmt(Math.abs(n));
 
 /** The footer's second line for the board screen: rows drawn, counted from the DOM, and how often rows were patched. */
 export function describeScreen(main) {
   const top = main.querySelector('.top tr') ? main.querySelectorAll('.top tr').length : 0;
   const of = main.querySelector('.top [data-total]')?.dataset.total;
   proof(`On screen: ${main.querySelectorAll('.rows .row').length} bounty rows${top ? `, ${top} of ${Number(of).toLocaleString()} leaderboard rows` : ''} · pots and entries patched in place ${patches} ${patches === 1 ? 'time' : 'times'} since load`);
+}
+
+/** Measured change against the first read of this visit: per row, in the open bounty's pane and in the band. */
+function showChanges(main) {
+  if (!base) return;
+  const now = [...main.querySelectorAll('.row[data-slug]')].map((el) => [el, base.items.get(el.dataset.slug), el.dataset.slug]);
+  let entries = 0, pots = 0;
+  for (const [el, was, slug] of now) {
+    if (!was) continue;
+    const n = Number(el.querySelector('[data-entries]').textContent.replace(/,/g, '')) - was.n;
+    const pot = Number(el.querySelector('[data-pot]').textContent.replace(/[$,]/g, '')) - was.pot;
+    entries += n;
+    pots += pot;
+    el.querySelector('[data-delta]').textContent = n ? signed(n) : '';
+    const pane = main.querySelector(`#detail [data-live="${CSS.escape(slug)}"]`);
+    if (pane) pane.textContent = `Since ${base.at}: ${signed(n)} entries, pot ${signed(Math.round(pot * 100) / 100, money)} (two real reads, patched in place)`;
+  }
+  const note = main.querySelector('.livenote');
+  if (note) note.textContent = entries || pots ? `Since ${base.at}: ${signed(entries)} entries, pots ${signed(Math.round(pots * 100) / 100, money)} across ${now.length} bounties` : `No change since ${base.at}, checked ${updatedAt(api.board())}`;
 }
 
 /** Writes new pots and entry counts into the rows on screen, leaving everything else as drawn. */
@@ -25,6 +46,7 @@ export function patchRowsInPlace(main, data) {
   const stamp = main.querySelector('[data-updated]');
   if (stamp) stamp.textContent = updatedAt(api.board());
   patches++;
+  showChanges(main);
   describeScreen(main);
 }
 
@@ -42,7 +64,7 @@ function row(b, maxPot) {
     <span class="what"><span class="t">${esc(b.title)}</span><span class="label"><span class="tag">${esc(b.category)}</span>${Object.keys(b.rewards ?? {}).length} paid places, by ${esc(b.sponsor?.name ?? 'make.fun')}</span></span>
     <span><span class="label cell">Fee</span>${Number(b.entryFeeUsd) ? money(b.entryFeeUsd) : 'Free'}</span>
     <span><span class="label cell">Time left</span>${countdown(b.deadline)}</span>
-    <span><span class="label cell">Entries</span><span data-entries>${b.submissionCount.toLocaleString()}</span></span>
+    <span><span class="label cell">Entries</span><span><span data-entries>${b.submissionCount.toLocaleString()}</span><b class="delta" data-delta></b></span></span>
   </a>`;
 }
 
@@ -66,12 +88,13 @@ export async function render(main, _param, signal) {
     const live = data.items.filter((b) => Date.parse(b.deadline) > Date.now()).sort(SORTS[sort][1]);
     const maxPot = Math.max(...live.map(potOf), 1);
     main.innerHTML = `<section class="band"><div class="wrap">
-        <h1>Live bounties</h1>
+        <div><h1>Live bounties</h1><span class="livenote label"></span></div>
         <dl>
           <div><dt>Open now</dt><dd>${live.length}</dd></div>
           <div><dt>In prize pots</dt><dd>${money(live.reduce((n, b) => n + potOf(b), 0))}</dd></div>
           <div><dt>Entries so far</dt><dd>${live.reduce((n, b) => n + b.submissionCount, 0).toLocaleString()}</dd></div>
           <div><dt>Live, updated</dt><dd data-updated>${updatedAt(api.board())}</dd></div>
+          <div><button class="refresh" data-refresh>Refresh now</button></div>
         </dl>
       </div></section>
       <div class="wrap split">
@@ -91,6 +114,8 @@ export async function render(main, _param, signal) {
         <aside class="pane" id="detail" aria-label="Open bounty"></aside>
       </div>`;
 
+    base = { at: updatedAt(api.board()), items: new Map(live.map((b) => [b.slug, { pot: potOf(b), n: b.submissionCount }])) };
+    main.querySelector('.livenote').textContent = `Read ${base.at}; every refresh shows what changed since`;
     const rows = main.querySelector('.rows');
     const bySlug = new Map(live.map((b) => [b.slug, b]));
     // Search and the fee filter hide rows; sorting reorders them. Neither redraws a row.

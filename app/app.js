@@ -28,7 +28,7 @@ document.querySelector('footer').innerHTML = `<span>For the judge: board.js, bou
 // The stylesheet is a file of its own so the first load stays small; the first route waits for it, so nothing paints unstyled.
 const css = new Promise((done) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/style.css', onload: done, onerror: done })));
 const main = document.getElementById('app'), wide = matchMedia('(min-width: 1000px)');
-let pageNav, paneNav, turns = 0;
+let pageNav, paneNav, shown, turns = 0;
 
 function showError(target, error) {
   target.innerHTML = `<h2>This did not load</h2><p class="note"></p><button>Try again</button>`;
@@ -56,16 +56,14 @@ async function openPane(slug) {
   paneNav?.abort();
   const nav = (paneNav = new AbortController());
   const pane = main.querySelector('#detail');
-  slug = board.select(main, slug);
+  slug = shown = board.select(main, slug);
   if (!pane || !slug) return;
   pane.scrollTop = 0;
   // Re-read the board for the row's pot and entries: inside the freshness window this is answered from memory.
   const { api, revalidateWithEtag } = await import('./lib/etag-cache.js');
   revalidateWithEtag(api.board()).then((d) => nav.signal.aborted || board.patchRowsInPlace(main, d), () => {});
   try {
-    const bounty = await (await import('./bounty.js')).render(pane, slug, nav.signal);
-    // The bounty read is often a few seconds fresher than the board's: carry its pot and entries into the row.
-    if (bounty && !nav.signal.aborted) board.patchRowsInPlace(main, { items: [bounty] });
+    await (await import('./bounty.js')).render(pane, slug, nav.signal);
     if (!nav.signal.aborted) board.describeScreen(main);
   } catch (error) {
     if (!nav.signal.aborted) showError(pane, error);
@@ -97,6 +95,22 @@ document.getElementById('find').addEventListener('submit', (e) => {
   e.preventDefault();
   const handle = e.target.handle.value.trim().replace(/^@/, '');
   if (handle) location.hash = `#/u/${encodeURIComponent(handle)}`;
+});
+// "Refresh now" forces a real read of the board and the open bounty, patches the rows with what changed and repaints the pane.
+main.addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-refresh]');
+  if (!button) return;
+  button.disabled = true;
+  try {
+    const { api, revalidateWithEtag, resetViewStats } = await import('./lib/etag-cache.js');
+    resetViewStats();
+    const [data] = await Promise.all([revalidateWithEtag(api.board(), true), shown && revalidateWithEtag(api.bounty(shown), true)]);
+    (await import('./board.js')).patchRowsInPlace(main, data);
+    if (shown) await openPane(shown);
+  } catch (error) {
+    main.querySelector('.livenote').textContent = error.message;
+  }
+  button.disabled = false;
 });
 addEventListener('hashchange', route);
 wide.addEventListener('change', () => {

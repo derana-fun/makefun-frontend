@@ -27,10 +27,10 @@ export function resetViewStats() {
   showStats();
 }
 
-export function revalidateWithEtag(path) {
+export function revalidateWithEtag(path, force = false) {
   const hit = memo.get(path);
   if (hit?.pending) return countRead('fromMemory'), hit.pending;
-  if (hit && Date.now() - hit.at < FRESH_MS) return countRead('fromMemory'), Promise.resolve(hit.data);
+  if (!force && hit && Date.now() - hit.at < FRESH_MS) return countRead('fromMemory'), Promise.resolve(hit.data);
   countRead('requests');
   const pending = fetch(ORIGIN + '/api' + path, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) })
     .then(async (res) => {
@@ -55,6 +55,9 @@ export function updatedAt(path) {
   const at = memo.get(path)?.at;
   return at ? new Date(at).toISOString().slice(11, 16) + ' UTC' : '';
 }
+
+/** The last answer read for `path`, with no request, or undefined. */
+export const cached = (path) => memo.get(path)?.data;
 
 /** Stale-while-revalidate: paints the cached answer at once, then the fresh one only if it changed. */
 export async function watch(path, paint) {

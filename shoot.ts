@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-type Shot = { file: string; path: string; via?: string; viewport: { width: number; height: number; scale?: number; mobile?: boolean } };
+type Shot = { file: string; path: string; via?: string; refreshAfter?: number; viewport: { width: number; height: number; scale?: number; mobile?: boolean } };
 
 const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(name);
@@ -70,6 +70,18 @@ for (const shot of shots) {
     await send('Runtime.evaluate', { expression: `location.hash = ${JSON.stringify(shot.path)}` }, sessionId);
     await sleep(100);
     await ready();
+  }
+  // `refreshAfter` waits that many seconds, then presses "Refresh now" (again every 30 s, up to 8 times, while make.fun
+  // reports no change): a later real read, so the cover shows a measured diff when there is one.
+  if (shot.refreshAfter) {
+    await sleep(shot.refreshAfter * 1000);
+    for (let tries = 0; tries < 8; tries++) {
+      await send('Runtime.evaluate', { expression: `document.querySelector('[data-refresh]').click()` }, sessionId);
+      await sleep(3000);
+      const { result } = await send('Runtime.evaluate', { expression: `/^Since/.test(document.querySelector('.livenote')?.textContent)` }, sessionId);
+      if (result.value) break;
+      await sleep(27000);
+    }
   }
   await sleep(1200); // let avatars finish decoding
   const format = shot.file.endsWith('.png') ? 'png' : 'jpeg';
