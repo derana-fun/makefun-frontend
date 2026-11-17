@@ -1,6 +1,6 @@
-:root{--paper:oklch(97.5% .005 90);--paper-2:oklch(94.2% .006 90);--ink:oklch(19% .022 266);--ink-2:oklch(31% .02 266);--muted:oklch(46% .016 266);--rule:oklch(87.5% .008 90);--field:oklch(44% .2 266);--field-ink:oklch(97.5% .005 90);--mark:oklch(52% .215 29);--focus:oklch(46% .2 266);--sans:"Helvetica Neue",Helvetica,Arial,sans-serif;--t-xs:13px;--t-sm:14px;--t-md:16px;--t-lg:19px;--t-xl:23px;--t-2xl:28px;--t-3xl:33px;--dur:.12s}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:oklch(17% .02 266);--paper-2:oklch(22% .022 266);--ink:oklch(95% .006 90);--ink-2:oklch(85% .01 90);--muted:oklch(72% .015 266);--rule:oklch(30% .02 266);--field:oklch(42% .19 266);--mark:oklch(68% .19 29);--focus:oklch(75% .14 266)}}
-:root[data-theme=dark]{--paper:oklch(17% .02 266);--paper-2:oklch(22% .022 266);--ink:oklch(95% .006 90);--ink-2:oklch(85% .01 90);--muted:oklch(72% .015 266);--rule:oklch(30% .02 266);--field:oklch(42% .19 266);--mark:oklch(68% .19 29);--focus:oklch(75% .14 266)}
+:root{--sel:oklch(92% .045 266);--paper:oklch(97.5% .005 90);--paper-2:oklch(94.2% .006 90);--ink:oklch(19% .022 266);--ink-2:oklch(31% .02 266);--muted:oklch(46% .016 266);--rule:oklch(87.5% .008 90);--field:oklch(44% .2 266);--field-ink:oklch(97.5% .005 90);--mark:oklch(52% .215 29);--focus:oklch(46% .2 266);--sans:"Helvetica Neue",Helvetica,Arial,sans-serif;--t-xs:13px;--t-sm:14px;--t-md:16px;--t-lg:19px;--t-xl:23px;--t-2xl:28px;--t-3xl:33px;--dur:.12s}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--sel:oklch(30% .07 266);--paper:oklch(17% .02 266);--paper-2:oklch(22% .022 266);--ink:oklch(95% .006 90);--ink-2:oklch(85% .01 90);--muted:oklch(72% .015 266);--rule:oklch(30% .02 266);--field:oklch(42% .19 266);--mark:oklch(68% .19 29);--focus:oklch(75% .14 266)}}
+:root[data-theme=dark]{--sel:oklch(30% .07 266);--paper:oklch(17% .02 266);--paper-2:oklch(22% .022 266);--ink:oklch(95% .006 90);--ink-2:oklch(85% .01 90);--muted:oklch(72% .015 266);--rule:oklch(30% .02 266);--field:oklch(42% .19 266);--mark:oklch(68% .19 29);--focus:oklch(75% .14 266)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{overflow-x:clip}
@@ -112,3 +112,27 @@ footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dom{color
 .refresh{min-height:32px;padding:0 14px;background:var(--field-ink);color:var(--field)}
 .refresh:hover{color:var(--field)}
 [data-live]:empty{display:none}
+
+/* Design layer: one display weight (800) for the numbers that decide, tabular figures, a 4/8 px rhythm, blue as the one accent and red only for urgency. */
+body{font-feature-settings:"tnum" 1}
+.band .wrap{padding-top:12px;padding-bottom:12px}
+.band dd{font-size:var(--t-lg);font-weight:800}
+.band dt{opacity:.9}
+h1{font-size:var(--t-xl);font-weight:800}
+.legend{display:none}
+.row{grid-template-columns:104px minmax(0,1fr) 48px 72px 56px;gap:8px;padding:12px 8px}.pot b{white-space:nowrap}
+.row>span:nth-child(n+3),.row.head>span:nth-child(n+3){text-align:right}
+.row .t{font-size:var(--t-md);font-weight:700}
+.pot b{font-size:var(--t-xl);font-weight:800;letter-spacing:-.03em}
+.row[aria-current]{background:var(--sel);box-shadow:inset 8px 0 var(--field)}
+.row[aria-current] .t{color:var(--field)}
+.urgent{font-weight:800}
+.facts .big{font-size:44px;font-weight:800;line-height:1}
+.facts dd{font-weight:800;font-size:var(--t-2xl)}
+.cols .facts{grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.cols .facts>div:first-child{grid-column:1/-1}
+.btn{font-weight:700;min-height:44px}
+.btn.field{background:var(--field)}
+.cols .btn{min-height:40px}
+@media (max-width:640px){button,.btn,.link{min-height:44px}.facts .big{font-size:40px}.facts{grid-template-columns:1fr 1fr}.facts>div:first-child{grid-column:1/-1}.row{padding:16px 0}.actions{flex-wrap:wrap}}
+.link{display:inline-flex;align-items:center}

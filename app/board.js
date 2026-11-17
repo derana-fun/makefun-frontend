@@ -29,7 +29,7 @@ export function showChanges(main) {
     pots += pot;
     el.querySelector('[data-delta]').textContent = n ? signed(n) : '';
     const pane = main.querySelector(`#detail [data-live="${CSS.escape(slug)}"]`);
-    if (pane) pane.textContent = `Since ${base.at}: ${signed(n)} entries, pot ${signed(Math.round(pot * 100) / 100, money)} (two real reads, patched in place)`;
+    if (pane) pane.textContent = n || pot ? `Since ${base.at}: ${signed(n)} entries, pot ${signed(Math.round(pot * 100) / 100, money)} (two real reads, patched in place)` : `No change since ${base.at} (two real reads)`;
   }
   const note = main.querySelector('.livenote');
   if (note) note.textContent = entries || pots ? `Since ${base.at}: ${signed(entries)} entries, pots ${signed(Math.round(pots * 100) / 100, money)} across ${now.length} bounties` : `No change since ${base.at}, checked ${updatedAt(api.board())}`;
@@ -61,7 +61,7 @@ const SORTS = {
 function row(b, maxPot) {
   return `<a class="row" href="#/bounty/${encodeURIComponent(b.slug)}" data-slug="${esc(b.slug)}">
     <span class="pot"><b data-pot>${money(potOf(b))}</b><span class="bar" title="Share of the largest live pot"><i style="width:${((potOf(b) / maxPot) * 100).toFixed(1)}%"></i></span></span>
-    <span class="what"><span class="t">${esc(b.title)}</span><span class="label"><span class="tag">${esc(b.category)}</span>${Object.keys(b.rewards ?? {}).length} paid places, by ${esc(b.sponsor?.name ?? 'make.fun')}</span></span>
+    <span class="what"><span class="t">${esc(b.title)}</span><span class="label"><span class="tag">${esc(b.category)}</span>${Object.keys(b.rewards ?? {}).length} paid places</span></span>
     <span><span class="label cell">Fee</span>${Number(b.entryFeeUsd) ? money(b.entryFeeUsd) : 'Free'}</span>
     <span><span class="label cell">Time left</span>${countdown(b.deadline)}</span>
     <span><span class="label cell">Entries</span><span><span data-entries>${b.submissionCount.toLocaleString()}</span><b class="delta" data-delta></b></span></span>

@@ -68,7 +68,7 @@ export async function showBounty(target, slug, signal) {
     latest = b;
     document.title = `${b.title}, Tally`;
     const fees = Number(b.entryFeesUsd);
-    const body = `<span class="label"><span class="tag">${esc(b.category)}</span>by ${esc(b.sponsor?.name ?? 'make.fun')}</span>
+    const body = `<span class="label"><span class="tag">${esc(b.category)}</span>by ${esc(b.sponsor?.name ?? 'make.fun')} · <b>${stage(b)}</b></span>
       <h2>${esc(b.title)}</h2>
       <p class="clamp">${esc(b.summary)}</p>
       <div class="cols"><div>
@@ -76,7 +76,6 @@ export async function showBounty(target, slug, signal) {
         <div><dt class="label">Live pot</dt><dd class="big">${money(b.potUsd ?? b.rewardAmount)}</dd></div>
         <div><dt class="label">Entry fee</dt><dd>${Number(b.entryFeeUsd) ? money(b.entryFeeUsd) : 'Free'}</dd></div>
         <div><dt class="label">Time left</dt><dd>${countdown(b.deadline)}</dd></div>
-        <div><dt class="label">Status</dt><dd class="small">${stage(b)}</dd></div>
       </dl>
       <p class="label" data-live="${esc(b.slug)}"></p>
       <div class="actions">

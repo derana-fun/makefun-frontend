@@ -74,7 +74,7 @@ for (const shot of shots) {
   }
   // `refreshAfter` waits that many seconds, then presses "Refresh now" (again every 30 s, up to 8 times, while make.fun
   // reports no change): a later real read, so the cover shows a measured diff when there is one.
-  if (shot.refreshAfter) {
+  if (shot.refreshAfter && !process.argv.includes('--fast')) {
     await sleep(shot.refreshAfter * 1000);
     for (let tries = 0; tries < 8; tries++) {
       await send('Runtime.evaluate', { expression: `document.querySelector('[data-refresh]').click()` }, sessionId);
