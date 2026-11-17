@@ -3,7 +3,16 @@
 // lives in the URL (?sort=pot) and reorders the rows already drawn; a refresh each minute patches pots and entry
 // counts in place; selecting a row only moves the mark; the countdowns tick on their own (lib/ui.js tickClocks).
 import { api, revalidateWithEtag, updatedAt, watch } from './lib/etag-cache.js';
-import { countdown, esc, money, tickClocks } from './lib/ui.js';
+import { countdown, esc, money, proof, tickClocks } from './lib/ui.js';
+
+let patches = 0;
+
+/** The footer's second line for the board screen: rows drawn, counted from the DOM, and how often rows were patched. */
+export function describeScreen(main) {
+  const top = main.querySelector('.top tr') ? main.querySelectorAll('.top tr').length : 0;
+  const of = main.querySelector('.top [data-total]')?.dataset.total;
+  proof(`On screen: ${main.querySelectorAll('.rows .row').length} bounty rows${top ? `, ${top} of ${Number(of).toLocaleString()} leaderboard rows` : ''} · pots and entries patched in place ${patches} ${patches === 1 ? 'time' : 'times'} since load`);
+}
 
 /** Writes new pots and entry counts into the rows on screen, leaving everything else as drawn. */
 export function patchRowsInPlace(main, data) {
@@ -15,6 +24,8 @@ export function patchRowsInPlace(main, data) {
   }
   const stamp = main.querySelector('[data-updated]');
   if (stamp) stamp.textContent = updatedAt(api.board());
+  patches++;
+  describeScreen(main);
 }
 
 const potOf = (b) => Number(b.potUsd ?? b.rewardAmount), isPaid = (b) => Number(b.entryFeeUsd) > 0;

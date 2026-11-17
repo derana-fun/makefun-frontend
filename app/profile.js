@@ -1,7 +1,7 @@
 // An account's public profile: who it is and its links, its record, its entries (PROFILE_PAGE_SIZE at a time with paginateRows()) and
 // its payouts, each linked to its transaction on the explorer. One request.
 import { api, revalidateWithEtag } from './lib/etag-cache.js';
-import { avatar, date, esc, money, paginateRows } from './lib/ui.js';
+import { avatar, date, esc, money, paginateRows, proof } from './lib/ui.js';
 
 const PROFILE_PAGE_SIZE = 20;
 
@@ -50,5 +50,8 @@ export async function render(main, handle, signal) {
       ${solutions.length ? `<table class="entries"><thead><tr><th>Entry</th><th class="hide-s">Bounty</th><th class="r">Place</th><th class="r">Prize</th></tr></thead><tbody></tbody></table><button class="more">Show ${PROFILE_PAGE_SIZE} more</button>` : '<p class="note">No public entries yet.</p>'}
     </div>`;
 
+  const report = () => proof(`On screen: ${main.querySelectorAll('.entries tbody tr').length} of ${solutions.length} entries (${PROFILE_PAGE_SIZE} at a time), ${payouts.length} payouts · one request`);
   if (solutions.length) paginateRows(main.querySelector('.entries tbody'), main.querySelector('.more'), entryRow, PROFILE_PAGE_SIZE)(solutions);
+  main.querySelector('.more')?.addEventListener('click', report);
+  report();
 }

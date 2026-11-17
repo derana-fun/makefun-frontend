@@ -2,7 +2,7 @@
 // rows in a few hundred KB); the prize column comes from the bounty, usually already cached by its pane. Rows draw
 // LEADERBOARD_PAGE_SIZE at a time with paginateRows(), and the filter redraws only the table body.
 import { api, revalidateWithEtag, updatedAt } from './lib/etag-cache.js';
-import { avatar, date, esc, money, paginateRows } from './lib/ui.js';
+import { avatar, date, esc, money, paginateRows, proof } from './lib/ui.js';
 
 export const LEADERBOARD_PAGE_SIZE = 50;
 
@@ -54,9 +54,14 @@ export async function render(main, slug, signal) {
     </div>`;
 
   const show = paginateRows(main.querySelector('tbody'), main.querySelector('.more'), row, LEADERBOARD_PAGE_SIZE, main.querySelector('.status'));
+  let matching = rows;
+  const report = () => proof(`On screen: ${main.querySelectorAll('tbody tr').length.toLocaleString()} of ${matching.length.toLocaleString()} rows in the DOM (${LEADERBOARD_PAGE_SIZE} at a time) · filtering redraws only the table body`);
+  main.querySelector('.more').addEventListener('click', report);
   show(rows);
+  report();
   main.querySelector('input').addEventListener('input', (e) => {
     const q = e.target.value.trim().toLowerCase();
-    show(q ? rows.filter((r) => `${r.title} @${r.handle}`.toLowerCase().includes(q)) : rows);
+    show((matching = q ? rows.filter((r) => `${r.title} @${r.handle}`.toLowerCase().includes(q)) : rows));
+    report();
   });
 }

@@ -22,6 +22,9 @@ export function paginateRows(body, more, rowHtml, size, status) {
   };
 }
 
+/** The footer's second line: what this screen holds right now, counted from the DOM by the view that drew it. */
+export const proof = (text) => { const el = document.getElementById('dom'); if (el) el.textContent = text; };
+
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function money(v) {

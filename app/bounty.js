@@ -44,7 +44,8 @@ function topTen(board) {
   const key = board?.rank_key;
   const rows = (board?.entries ?? []).slice(0, 10);
   if (!rows.length) return '';
-  return `<h3>Leaderboard, top 10</h3><table><tbody>${rows
+  const total = rows.length && (board.entries.length + (board.rest?.length ?? 0));
+  return `<h3 data-total="${total}">Leaderboard, top 10 of ${total.toLocaleString()} ranked</h3><table><tbody>${rows
     .map((e) => `<tr><td class="num"><b>${e.rank}</b></td><td><a class="who" href="#/u/${encodeURIComponent(e.handle)}">${avatar(e.image, e.handle, 22)}<b>@${esc(e.handle)}</b></a></td><td class="r num"><b>${e.values?.[key] == null ? '–' : (e.values[key] / 1e4).toFixed(1) + '%'}</b></td></tr>`)
     .join('')}</tbody></table>`;
 }
