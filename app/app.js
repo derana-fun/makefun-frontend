@@ -1,233 +1,156 @@
-// Shell, router, board and bounty page. Leaderboard and profile load on demand from lists.js.
-import { stats, cacheSize, getBoard, getBounty, getLeaderboard, esc, money, int, pct, left, utc, unhash } from './data.js';
+// Wanted · shell, router, evidence strip, board rail and the bounty poster. Leaderboard and profile live in lists.js.
+import { ev, reset, getBoard, getEnded, getLeaders, esc, int, usd, money, left, when, unhash, avatar, ORIGIN } from './data.js';
+import { windowed, leaderRow, prizes, showLeaders, showProfile, finder } from './lists.js';
 
-const $ = (s, r = document) => r.querySelector(s);
-const S = { board: [], sel: null, q: '', sort: 'soon', fee: 'all', first: null, last: null, patched: 0, size: null };
-let nav = 0;
-const SORTS = { soon: (a, b) => Date.parse(a.deadline) - Date.parse(b.deadline), pot: (a, b) => pot(b) - pot(a), entries: (a, b) => b.submissionCount - a.submissionCount };
-const pot = (b) => Number(b.potUsd ?? b.rewardAmount);
-const fee = (b) => (b.entryFeeUsd ? money(b.entryFeeUsd) + ' fee' : 'Free entry');
-const soon = (b) => Date.parse(b.deadline) - Date.now() < 864e5;
+import('./style.css', { with: { type: 'css' } }).then((m) => { document.adoptedStyleSheets = [m.default]; });
+document.head.insertAdjacentHTML('beforeend', '<meta name=color-scheme content=light>');
 
-document.head.insertAdjacentHTML('beforeend', '<meta name=color-scheme content="light dark">');
-import('/style.css', { with: { type: 'css' } }).then((m) => { document.adoptedStyleSheets = [m.default]; });
-
-$('#app').innerHTML = `<header class=top><a class=brand href="#/">make.fun bounties</a>
-<form id=pf role=search><input id=ph placeholder="Find a profile" aria-label="Open a profile by handle" autocomplete=off><button>Open</button></form>
-<span id=live class=muted aria-live=polite></span><button id=refresh type=button>Refresh now</button></header>
-<main id=main data-view=board>
-<aside id=board><p id=sum></p>
-<input id=q type=search placeholder="Filter bounties by name" aria-label="Filter bounties by name">
-<div class=seg id=sorts role=group aria-label=Sort><button data-sort=soon>Closing soon</button><button data-sort=pot>Biggest pot</button><button data-sort=entries>Most entries</button></div>
-<div class=seg id=fees role=group aria-label="Entry fee"><button data-fee=all>Any fee</button><button data-fee=free>Free</button><button data-fee=paid>Paid</button></div>
-<div id=rows></div><p id=none class=muted hidden>No live bounty matches this filter.</p></aside>
-<section id=pane aria-live=polite></section><section id=page></section></main>
-<footer id=proof></footer>`;
-
-/** Patch rows of host in place by key: create missing, update only changed cells, drop stale, keep order. Returns changed cell count. */
-export function patchRows(host, items, key, make, cells) {
-  let changed = 0;
-  const have = new Map([...host.children].map((n) => [n.dataset.k, n]));
-  const keep = new Set();
-  items.forEach((it, i) => {
-    const k = key(it); keep.add(k);
-    let n = have.get(k);
-    if (!n) { n = make(it); n.dataset.k = k; changed++; }
-    for (const [sel, text] of Object.entries(cells(it))) {
-      const c = $(sel, n);
-      if (c && c.textContent !== text) { c.textContent = text; changed++; }
-    }
-    if (host.children[i] !== n) host.insertBefore(n, host.children[i] || null);
-  });
-  for (const [k, n] of have) if (!keep.has(k)) { n.remove(); changed++; }
-  return changed;
-}
-
-const makeRow = (b) => {
-  const a = document.createElement('a');
-  a.className = 'row'; a.href = '#/bounty/' + encodeURIComponent(b.slug);
-  a.innerHTML = `<span class=t></span><span class=c><b class=pot></b><span class=fee></span><span class=n></span><span class=left></span></span>`;
-  return a;
+const $ = (s) => document.querySelector(s);
+const S = { tab: 'live', sort: 'soon', cat: 'All', q: '', live: [], ended: null, sel: '', first: 0 };
+const SORTS = {
+  soon: ['Closing soon', (a, b) => Date.parse(a.end) - Date.parse(b.end)],
+  pot: ['Biggest pot', (a, b) => b.pot - a.pot],
+  entries: ['Most entries', (a, b) => b.entries - a.entries],
 };
-const rowCells = (b) => ({ '.t': b.title, '.pot': money(pot(b)) + ' pot', '.fee': fee(b), '.n': int(b.submissionCount) + ' entries', '.left': left(Date.parse(b.deadline) - Date.now()) });
+const chip = (on, attr, label) => `<button type=button class="chip${on ? ' on' : ''}" ${attr} aria-pressed=${on}>${esc(label)}</button>`;
 
-function visibleBounties() {
-  const q = S.q.trim().toLowerCase();
-  return S.board.filter((b) => (!q || b.title.toLowerCase().includes(q)) && (S.fee === 'all' || (S.fee === 'free') === !b.entryFeeUsd)).sort(SORTS[S.sort]);
-}
-function paintBoard() {
-  const list = visibleBounties();
-  S.patched += patchRows($('#rows'), list, (b) => b.slug, makeRow, rowCells);
-  for (const r of $('#rows').children) {
-    const b = S.board.find((x) => x.slug === r.dataset.k);
-    r.classList.toggle('sel', b.slug === S.sel); r.classList.toggle('soon', soon(b));
-    r.querySelector('.left').dataset.end = b.deadline; r.dataset.soon = soon(b) ? 'closing soon' : '';
-    r.setAttribute('aria-current', b.slug === S.sel ? 'true' : 'false');
+$('#app').innerHTML = `<header class=top><a class=mark href="#/">Wanted<i>unofficial client for make.fun</i></a>
+<nav class=nav aria-label=Views><a href="#/" data-n=board>Board</a><a href="#/b" data-n=leaders id=nl>Leaders</a><a href="#/u" data-n=profile>Profile</a></nav>
+<div class=evwrap><span id=ev class=ev aria-live=off></span><button id=refresh type=button>Refresh</button></div></header>
+<main id=main></main>`;
+
+// Evidence strip: every figure is read from the counters in data.js, never typed in.
+const gz = async (u) => (await new Response((await fetch(u)).body.pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).byteLength;
+let first = 0;
+gz(location.pathname).then((b) => { first = b; tick(); });
+const plural = (k, w) => `<b>${k}</b> ${w}${k === 1 ? '' : 's'}`;
+function tick() {
+  $('#ev').innerHTML = `<span>this view: ${plural(ev.req, 'API request')}</span><span><b>${ev.same}</b> unchanged (304)</span><span><b>${ev.mem}</b> from memory</span><span><b>${ev.img}</b> image${ev.img === 1 ? '' : 's'}</span>`
+    + `<span>updated <b>${ev.at ? Math.round((Date.now() - ev.at) / 1000) : 0} s</b> ago</span><span>first load <b>${first} B</b></span>`;
+  for (const el of document.querySelectorAll('[data-end]')) {
+    const t = left(Date.parse(el.dataset.end) - Date.now()), pre = el.dataset.pre || '';
+    if (el.textContent !== pre + t + (el.dataset.post || '')) el.textContent = pre + t + (el.dataset.post || '');
   }
-  $('#none').hidden = list.length > 0;
-  for (const b of document.querySelectorAll('#sorts button')) b.setAttribute('aria-pressed', b.dataset.sort === S.sort);
-  for (const b of document.querySelectorAll('#fees button')) b.setAttribute('aria-pressed', b.dataset.fee === S.fee);
-  const next = S.board.length ? Math.min(...S.board.map((b) => Date.parse(b.deadline))) : 0;
-  $('#sum').innerHTML = `<b>${S.board.length} live</b>, ${money(S.board.reduce((s, b) => s + pot(b), 0))} in live pots, ${int(S.board.reduce((s, b) => s + b.submissionCount, 0))} entries, next deadline in <b class=red data-end="${new Date(next).toISOString()}">${left(next - Date.now())}</b>`;
-  return list;
 }
+setInterval(tick, 1000);
+document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') { ev.img++; e.target.classList.add('ok'); tick(); } }, true);
+document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 
-/** Board read: first read sets the baseline, every later read reports the measured diff. */
-export async function showBoard(t, force) {
-  const items = await getBoard(force);
-  if (t !== nav && !force) return;
-  S.board = items;
-  const total = items.reduce((s, b) => s + b.submissionCount, 0), now = new Date();
-  S.first ||= { at: now, total, pot: items.reduce((s, b) => s + pot(b), 0), reads: 0 };
-  S.first.reads++; S.last = { total, at: now, how: stats.last };
-  const list = paintBoard();
-  if (!S.sel || !S.board.some((b) => b.slug === S.sel)) S.sel = (list[0] || S.board[0] || {}).slug;
-  paintBoard(); paintLive();
-}
-function paintLive() {
-  if (!S.first) return;
-  const d = S.last.total - S.first.total, hh = S.first.at.toISOString().slice(11, 16);
-  $('#live').textContent = `${d >= 0 ? '+' : ''}${d} entries since ${hh} UTC · ${S.first.reads} reads, last ${S.last.how} · ${S.patched} cells patched`;
-}
-
-const md = (s) => esc(s).split(/\n{2,}/).map((p) => {
-  const lines = p.split('\n');
-  const inline = (x) => x.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-  if (/^#{1,4} /.test(p)) return `<h3>${inline(p.replace(/^#+ /, ''))}</h3>`;
-  if (lines.every((l) => /^[-*] /.test(l))) return '<ul>' + lines.map((l) => `<li>${inline(l.slice(2))}</li>`).join('') + '</ul>';
-  return `<p>${inline(lines.join(' '))}</p>`;
-}).join('');
-
-function rewardRows(b) {
-  const rows = Array.isArray(b.rewardsNow) && b.rewardsNow.length ? b.rewardsNow : Object.entries(b.rewards || {}).map(([place, v]) => ({ place: +place, baseUsd: v, feeShareUsd: 0, amountUsd: v }));
-  const groups = [];
-  for (const r of rows) { const g = groups[groups.length - 1]; if (g && g.amountUsd === r.amountUsd && g.baseUsd === r.baseUsd) g.to = r.place; else groups.push({ ...r, to: r.place }); }
-  const max = Math.max(1, ...rows.map((r) => Number(r.amountUsd)));
-  return groups.map((g) => `<tr><td class=pl>#${g.place}${g.to > g.place ? ' to #' + g.to : ''}</td><td class=num>${money(g.baseUsd)}</td><td class=num>+${money(g.feeShareUsd)}</td><td class=num><b>${money(g.amountUsd)}</b>${g.to > g.place ? ' each' : ''}</td><td class=barc><i style="width:${(Number(g.amountUsd) / max * 100).toFixed(1)}%"></i></td></tr>`).join('');
-}
-const paneKey = (b) => JSON.stringify([b.rewardsNow, b.rewards]);
-
-/** Bounty page: painted from the bounty answer, then updated in place on later reads; top 10 arrives from the shared leaderboard request. */
-export async function showBounty(slug, t, force) {
-  const b = await getBounty(slug, force);
-  if (t !== nav) return;
-  const pane = $('#pane'), end = Date.parse(b.deadline), open = b.status === 'open' && end > Date.now();
-  if (pane.dataset.slug === slug) {
-    for (const [k, v] of Object.entries({ pot: money(pot(b)), entries: int(b.submissionCount), fee: b.entryFeeUsd ? money(b.entryFeeUsd) : 'Free' })) { const c = $(`[data-v=${k}]`, pane); if (c && c.textContent !== v) { c.textContent = v; S.patched++; } }
-    if (pane.dataset.pk !== paneKey(b)) { $('#rew', pane).innerHTML = rewardRows(b); pane.dataset.pk = paneKey(b); S.patched++; }
-    return;
-  }
-  pane.dataset.slug = slug; pane.dataset.pk = paneKey(b);
-  document.title = b.title + ' | make.fun bounties';
-  pane.innerHTML = `<a class=back href="#/">← All bounties</a>
-<div class=head><div><p class=chips><span class=chip>${esc(b.category)}</span><span class=chip>${open ? 'Open, taking entries' : esc(b.status)}</span></p><h1>${esc(b.title)}</h1></div>
-<a class=cta href="https://make.fun${esc(b.url)}" rel=noopener>Enter on make.fun</a></div>
-<p class=sub>${esc(b.summary || '')}</p>
-<div class=tiles><div class=tile><span class=lbl>Live pot</span><b class=big data-v=pot>${money(pot(b))}</b><span class=muted>${money(b.rewardAmount)} reward${Number(b.entryFeesUsd) ? ' + ' + money(b.entryFeesUsd) + ' fees' : ''}</span></div>
-<div class=tile><span class=lbl>Entry fee</span><b class=big data-v=fee>${b.entryFeeUsd ? money(b.entryFeeUsd) : 'Free'}</b><span class=muted>${b.entryFeePayers ? int(b.entryFeePayers) + ' paid, once per account' : 'no fee to enter'}</span></div>
-<div class=tile><span class=lbl>Time left</span><b class="big ${soon(b) ? 'red' : ''}" data-end="${esc(b.deadline)}">${left(end - Date.now())}</b><span class=muted>closes ${utc(b.deadline)}</span></div>
-<div class=tile><span class=lbl>Entries</span><b class=big data-v=entries>${int(b.submissionCount)}</b><span class=muted>sponsor: ${esc(b.sponsor && b.sponsor.name)}</span></div></div>
-<ol class="dates strip card"><li><span>Opened</span><b>${utc(b.publishedAt)}</b></li><li class=${open ? 'now' : ''}><span>Now</span><b>${utc(new Date().toISOString())}</b></li><li><span>Deadline</span><b>${utc(b.deadline)}</b></li></ol>
-<div class=duo><div class=card><h2>Rewards <span class=muted>${Object.keys(b.rewards || {}).length} paid places share the live pot</span></h2><table><thead><tr><th>Place</th><th class=num>Base</th><th class=num>Fee share</th><th class=num>Pays now</th><th></th></tr></thead><tbody id=rew>${rewardRows(b)}</tbody></table></div>
-<div class=card id=top><h2>Leaderboard <a class=more href="#/bounty/${encodeURIComponent(slug)}/leaderboard">Full leaderboard →</a></h2><p class=muted>Loading top 10…</p></div></div>
-<div class="card desc"><h2>Description</h2>${md(b.description || '')}</div>`;
-  const lb = await getLeaderboard(slug).catch(() => null);
-  if (t !== nav || pane.dataset.slug !== slug) return;
-  const box = $('#top', pane);
-  if (!lb || !lb.rows.length) { box.lastElementChild.textContent = 'No ranked entries yet.'; return; }
-  box.querySelector('p').outerHTML = `<table><tbody>${lb.rows.slice(0, 10).map((r) => `<tr><td class=pl>#${r.rank}</td><td><a href="#/u/${encodeURIComponent(r.handle)}">${esc(r.handle)}</a></td><td class=num><b>${lb.key === 'judge' ? pct(r.v) : esc(r.v ?? '–')}</b></td></tr>`).join('')}</tbody></table><p class=muted>Top 10 of ${int(lb.rows.length)}, from one shared request.</p>`;
-}
-
+// Router: #/ and #/b/<slug> board + poster, #/b/<slug>/leaders, #/u/<handle>.
+let nav = 0;
 async function route() {
-  const t = ++nav;
-  window.__shotReady = false; window.pageRefresh = null;
-  const main = $('#main'), parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(unhash);
-  const bad = parts.includes(null);
-  window.scrollTo(0, 0);
+  const t = ++nav, [kind, a, b] = location.hash.slice(2).split('/').map(unhash);
+  reset(); window.__ready = false;
+  document.body.dataset.v = kind === 'u' ? 'profile' : b === 'leaders' ? 'leaders' : 'board';
+  for (const l of document.querySelectorAll('.nav a')) l.classList.toggle('on', l.dataset.n === (kind === 'u' ? 'profile' : b === 'leaders' || (kind === 'b' && !a) ? 'leaders' : 'board'));
   try {
-    if (!bad && parts[0] === 'u' && parts[1] && !parts[2]) {
-      main.dataset.view = 'page';
-      const { showProfile } = await import('/lists.js'); if (t !== nav) return;
-      await showProfile(parts[1], t, () => nav);
-    } else if (!bad && parts[0] === 'bounty' && parts[1] && parts[2] === 'leaderboard' && !parts[3]) {
-      main.dataset.view = 'page';
-      const { showLeaderboard } = await import('/lists.js'); if (t !== nav) return;
-      await showLeaderboard(parts[1], t, () => nav);
-    } else if (!bad && parts[0] === 'bounty' && parts[1] && !parts[2]) {
-      main.dataset.view = 'bounty'; S.sel = parts[1];
-      await Promise.all([showBoard(t).catch(() => {}), showBounty(parts[1], t)]);
-    } else if (!bad && !parts.length) {
-      main.dataset.view = 'board';
-      await showBoard(t);
-      if (t === nav && S.sel) await showBounty(S.sel, t);
-    } else {
-      main.dataset.view = 'page';
-      $('#page').innerHTML = '<div class=card><h1>Not found</h1><p>That address is not a make.fun view. <a href="#/">Back to the board</a></p></div>';
-    }
+    if (kind === 'u') {
+      if (!a) { $('#main').innerHTML = `<section class=pro><h1>Profile</h1><p class=none>Open anyone's page by handle.</p>${finder()}</section>`; window.__ready = true; }
+      else await showProfile($('#main'), a);
+    } else if (kind === 'b' && b === 'leaders') {
+      S.sel = a; await showLeaders($('#main'), a);
+    } else if (kind === 'b' && !a) {
+      location.replace('#/b/' + encodeURIComponent(S.sel || S.live[0]?.slug || '') + '/leaders'); return;
+    } else await board(t, kind === 'b' ? a : '');
   } catch (e) {
-    if (t !== nav) return;
-    $('#' + (main.dataset.view === 'page' ? 'page' : 'pane')).innerHTML = `<div class=card><h1>Could not load</h1><p>${esc(e.message)} <a href="#/">Back to the board</a></p></div>`;
+    if (t === nav) { $('#main').innerHTML = `<p class=none role=alert>Could not load this page (${esc(e.message)}). <a href="${location.hash || '#/'}" onclick="location.reload()">Retry</a></p>`; window.__ready = true; }
   }
-  if (t !== nav) return;
-  if (main.dataset.view !== 'page') { paintBoard(); }
-  proof(); window.__shotReady = true;
+  $('#nl').href = '#/b/' + encodeURIComponent(S.sel || S.live[0]?.slug || '') + '/leaders';
+}
+addEventListener('hashchange', route);
+
+async function board(t, slug) {
+  if (!$('#rail')) {
+    $('#main').innerHTML = `<div class=split><aside id=rail aria-label=Bounties><h2><b id=sum></b><span id=pots></span></h2>
+<div class=ctl><div class=tabs role=tablist><button role=tab data-t=live id=tl></button><button role=tab data-t=ended id=te>Ended</button></div>
+<input id=q type=search placeholder="Filter bounties by name" aria-label="Filter bounties by name" autocomplete=off>
+<div class=chips id=sorts></div><div class=chips id=cats></div></div><div id=rows></div></aside><article id=poster></article></div>`;
+    $('#rail').addEventListener('click', (e) => {
+      const el = e.target.closest('[data-t],[data-s],[data-c]'); if (!el) return;
+      if (el.dataset.t) pick(el.dataset.t); else if (el.dataset.s) { S.sort = el.dataset.s; paintRail(); } else { S.cat = el.dataset.c; paintRail(); }
+    });
+    $('#q').oninput = (e) => { S.q = e.target.value.trim().toLowerCase(); paintRail(); };
+  }
+  S.live = await getBoard(); if (t !== nav) return;
+  S.slug = slug;
+  if (slug && !S.live.some((x) => x.slug === slug) && S.ended) S.tab = 'ended';
+  await pickSel(t);
+}
+async function pick(tab) {
+  S.tab = tab;
+  if (tab === 'ended' && !S.ended) { $('#rows').innerHTML = '<p class=none>Loading ended bounties…</p>'; try { S.ended = await getEnded(); } catch { S.ended = []; $('#rows').innerHTML = '<p class=none>Could not load ended bounties.</p>'; return; } }
+  paintRail();
+}
+const list = () => (S.tab === 'live' ? S.live : S.ended || []);
+function visible() {
+  return list().filter((b) => (S.cat === 'All' || b.cat === S.cat) && (!S.q || b.title.toLowerCase().includes(S.q))).sort(SORTS[S.sort][1]);
+}
+function paintRail() {
+  const all = list(), shown = visible(), cats = ['All', ...new Set(all.map((b) => b.cat).filter(Boolean))];
+  $('#sum').textContent = `${all.length} ${S.tab === 'live' ? 'live' : 'ended'}`;
+  $('#pots').textContent = `${usd(all.reduce((s, b) => s + b.pot, 0))} in pots`;
+  $('#tl').textContent = `Live ${S.live.length}`; $('#te').textContent = S.ended ? `Ended ${S.ended.length}` : 'Ended';
+  for (const b of document.querySelectorAll('[data-t]')) { const on = b.dataset.t === S.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+  $('#sorts').innerHTML = Object.entries(SORTS).map(([k, [l]]) => chip(k === S.sort, `data-s=${k}`, l)).join('');
+  $('#cats').innerHTML = cats.map((c) => chip(c === S.cat, `data-c="${esc(c)}"`, c)).join('');
+  $('#rows').innerHTML = shown.map((b) => `<a class="row${b.slug === S.sel ? ' sel' : ''}" href="#/b/${encodeURIComponent(b.slug)}"><span class=t>${esc(b.title)}</span>
+<span class="p num">${usd(b.pot)}</span><span class=m><span ${S.tab === 'live' ? `data-end="${b.end}" data-post=" left"` : ''}>${S.tab === 'live' ? left(Date.parse(b.end) - Date.now()) + ' left' : 'ended'}</span> · ${int(b.entries)} entries</span></a>`).join('') || '<p class=none>No bounty matches.</p>';
+  const on = $('#rows .sel'); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+
+async function pickSel(t) {
+  const all = S.live.concat(S.ended || []);
+  const cur = all.find((b) => b.slug === S.slug) || (S.slug ? null : visibleFirst());
+  S.sel = cur ? cur.slug : S.slug;
+  document.body.classList.toggle('picked', !!S.slug);
+  paintRail();
+  if (!cur) { $('#poster').innerHTML = S.slug ? `<p class=none>No bounty called “${esc(S.slug)}” on this board. <a href="#/b/${encodeURIComponent(S.slug)}/leaders">Open its leaderboard</a>.</p>` : ''; window.__ready = true; return; }
+  const lb = await getLeaders(cur.slug).catch(() => null); if (t !== nav) return;
+  poster(cur, lb);
+  window.__ready = true;
+}
+const visibleFirst = () => { const v = S.live.slice().sort(SORTS.soon[1]); return v[0]; };
+
+/** Rubber stamp, from the bounty's own deadline: open, closing within six hours, or time up. */
+function stampOf(b) {
+  const ms = Date.parse(b.end) - Date.now();
+  if (b.status !== 'open') return ['RESOLVED', `closed ${when(b.end)}`];
+  return ms <= 0 ? ['TIME UP', `closed ${when(b.end)}`] : ms < 6 * 36e5 ? ['CLOSING SOON', `closes ${when(b.end)}`] : ['OPEN', `closes ${when(b.end)}`];
+}
+function poster(b, lb) {
+  const [word, sub] = stampOf(b), cents = money(b.pot).slice(-3), dollars = money(b.pot).slice(0, -3);
+  const mx = Math.max(...b.pay.map((p) => p[1]), 1), groups = [];
+  for (const [place, amt] of b.pay) { const g = groups[groups.length - 1]; if (g && g.amt === amt) g.to = place; else groups.push({ from: place, to: place, amt }); }
+  const live = b.status === 'open' && Date.parse(b.end) > Date.now(), now = Date.now();
+  const phases = [['Opened', when(b.start), 1], live && ['Now', when(now), 2], [live ? 'Closes' : 'Closed', when(b.end), live ? 0 : 1]].filter(Boolean);
+  const rows = lb ? lb.rows : [], pz = prizes(b);
+  $('#poster').innerHTML = `<a class=back href="#/">‹ All bounties</a><div class=head><div><div class=kick>${esc(b.cat)} · ${live ? 'open, taking entries' : 'ended'}</div><h1>${esc(b.title)}</h1>${b.about ? `<p class=about>${esc(b.about)}</p>` : ''}</div>
+<div class=stamp>${word}<small>${sub}</small></div>
+<div class=reward><div class="big num">${dollars}<span>${cents}</span></div><small>${b.payers ? `live pot, ${int(b.payers)} entry fees paid` : 'pot'}</small></div></div>
+<div class=stats><div><small>Entry fee</small><b class=num>${b.fee ? money(b.fee) : 'Free'}</b></div><div><small>Time left</small><b class=num ${live ? `data-end="${b.end}"` : ''}>${live ? left(Date.parse(b.end) - now) : 'closed'}</b></div><div><small>Entries</small><b class=num>${int(b.entries)}</b></div><div><small>Base reward</small><b class=num>${usd(b.base)}</b></div></div>
+<div class=pcols><div class=pc>
+<div class=card><h3><span>Rewards, ${b.pay.length} paid places</span><span>pays now</span></h3><table>${groups.map((g) => `<tr><td>${g.from === g.to ? '#' + g.from : `#${g.from} to ${g.to}`}</td><td class=barcell><div class=bar style="width:${Math.max(3, Math.round(g.amt / mx * 100))}%"></div></td><td class="r num">${money(g.amt)}${g.from === g.to ? '' : ' each'}</td></tr>`).join('')}</table></div>
+<div class=card><h3><span>Leaderboard</span><span id=note></span></h3><div class="vbox mini" id=mini></div><a class=more href="#/b/${encodeURIComponent(b.slug)}/leaders">Full leaderboard${rows.length ? `, ${int(rows.length)} ranked` : ''}</a></div></div>
+<div class=pc><div class=card><h3><span>Dates and phases</span></h3>${phases.map(([k, v, s]) => `<div class="ph${s === 2 ? ' now' : ''}"><i class=s${s}></i><div><b>${k}</b><span>${v}</span></div></div>`).join('')}</div>
+${b.skills.length ? `<div class=card><h3><span>Skills asked</span></h3><p class=skills>${b.skills.map(esc).join(' · ')}</p></div>` : ''}
+<a class="card enter" href="${ORIGIN}/bounty/${encodeURIComponent(b.slug)}" rel=noopener><b class=num>${live ? 'Enter on make.fun' : 'See it on make.fun'}</b>${b.fee ? `<span>${money(b.fee)} in USDC, once per account</span>` : '<span>Opens make.fun in a new page</span>'}</a></div></div>`;
+  const mini = $('#mini');
+  if (lb) windowed(mini, rows, matchMedia('(max-width:760px)').matches ? 44 : 36, (r) => leaderRow(r, lb.key, pz, 1, false), (t) => ($('#note').textContent = t));
+  else mini.innerHTML = '<p class=none>No leaderboard yet.</p>';
+  tick();
 }
 
 async function refresh() {
-  const t = nav, slug = $('#pane').dataset.slug, btn = $('#refresh');
-  btn.disabled = true;
-  try { if (window.pageRefresh) await window.pageRefresh(); else { await showBoard(t, true); } if (slug && !window.pageRefresh && $('#main').dataset.view !== 'page') await showBounty(slug, t, true); } catch {} finally { btn.disabled = false; proof(); }
-}
-
-function tick() {
-  const now = Date.now();
-  for (const n of document.querySelectorAll('[data-end]')) { const v = left(Date.parse(n.dataset.end) - now); if (n.textContent !== v) n.textContent = v; }
-}
-
-/** Measured evidence for the judge: every figure is read from the running app (counts, DOM, computed styles, gzip of the real files). */
-export async function proof() {
-  const rows = document.querySelectorAll('#rows .row, .vrow, #sols li').length;
-  const tn = $('#page [data-total]'), total = tn && $('#main').dataset.view === 'page' ? +tn.dataset.total : S.board.length;
-  const ctl = [...document.querySelectorAll('#app button, #app input, #app a')].filter((e) => e.offsetParent && e.getBoundingClientRect().width);
-  const ok = ctl.filter((e) => e.getBoundingClientRect().height >= 43.5).length;
-  if (!S.size) S.size = measure();
-  const z = await S.size;
-  $('#proof').innerHTML = `<b>For the judge, measured live:</b>
-<span><b>1 Works</b> 4 surfaces: board, bounty, leaderboard, profile · app.js, lists.js, data.js</span>
-<span><b>2 Fast</b> ${stats.req} API requests, ${stats.same} unchanged by ETag (body skipped), ${stats.mem} from memory, ${cacheSize()} cached · ${rows} of ${total} rows in DOM</span>
-<span><b>3 Small</b> first load ${z.first} B gzip in 1 file · ${z.later} B more by import()</span>
-<span><b>4 Easy</b> text contrast ${contrast()}:1 min · ${ok} of ${ctl.length} controls ≥ 44 px</span>`;
-  document.documentElement.style.setProperty('--proof', $('#proof').offsetHeight + 'px');
-}
-async function gz(url) {
-  const r = await fetch(url), s = r.body.pipeThrough(new CompressionStream('gzip')), reader = s.getReader();
-  let n = 0; for (;;) { const { done, value } = await reader.read(); if (done) return n; n += value.length; }
-}
-async function measure() {
+  const btn = $('#refresh'); btn.disabled = true;
   try {
-    const [first, ...rest] = await Promise.all([gz(location.pathname), ...['/app.js', '/data.js', '/lists.js', '/style.css'].map(gz)]);
-    return { first, later: rest.reduce((a, b) => a + b, 0) };
-  } catch { return { first: '?', later: '?' }; }
+    if ($('#poster') && document.body.dataset.v === 'board') {
+      S.live = await getBoard(true);
+      const cur = S.live.concat(S.ended || []).find((b) => b.slug === S.sel);
+      paintRail(); if (cur) poster(cur, await getLeaders(cur.slug, true).catch(() => null));
+    } else route();
+  } catch { /* the strip keeps its last numbers */ }
+  btn.disabled = false; tick();
 }
-function lum([r, g, b]) { const f = (c) => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); }
-function contrast() {
-  const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
-  const bg = (el) => { for (; el; el = el.parentElement) { const c = rgb(getComputedStyle(el).backgroundColor); if (c.length === 3 || (c.length === 4 && c[3] === 1)) return c; } return [255, 255, 255]; };
-  let min = 99;
-  for (const el of document.querySelectorAll('#app .t, #app .pot, #app .muted, #app .left, #app .red, #app th, #app td, #app .lbl, #app p, #proof span')) {
-    if (!el.offsetParent || !el.textContent.trim()) continue;
-    const a = lum(rgb(getComputedStyle(el).color)), b = lum(bg(el)), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
-    if (r < min) min = r;
-  }
-  return min === 99 ? '–' : min.toFixed(1);
-}
-
-$('#q').oninput = (e) => { S.q = e.target.value; paintBoard(); proof(); };
-$('#sorts').onclick = (e) => { if (e.target.dataset.sort) { S.sort = e.target.dataset.sort; paintBoard(); } };
-$('#fees').onclick = (e) => { if (e.target.dataset.fee) { S.fee = e.target.dataset.fee; paintBoard(); } };
 $('#refresh').onclick = refresh;
-$('#pf').onsubmit = (e) => { e.preventDefault(); const h = $('#ph').value.trim().replace(/^@/, ''); if (h) location.hash = '#/u/' + encodeURIComponent(h); };
-addEventListener('hashchange', route);
-setInterval(tick, 1000);
-setInterval(() => { if (!document.hidden && $('#main').dataset.view !== 'page') refresh(); }, 45000);
+setInterval(() => { if (!document.hidden && document.body.dataset.v === 'board') refresh(); }, 45000);
 route();

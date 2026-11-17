@@ -1,81 +1,78 @@
-// Full leaderboard (windowed) and public profile.
-import { getLeaderboard, getBounty, getProfile, esc, money, int, pct, utc, safeUrl, API } from './data.js';
-import { proof } from './app.js';
+// Wanted · long lists: the virtual window, the leaderboard page and the profile page.
+import { getBoard, getLeaders, getProfile, avatar, esc, int, money, pct, when, day, left, usd } from './data.js';
 
-const $ = (s, r = document) => r.querySelector(s);
-const ROW_H = 44;
-export const LEADERBOARD_PAGE_SIZE = 200;
-
-/** Render only the rows in view into a small pool of reused nodes; scrolling patches them in place. */
-export function windowRows(box, rows, fill, make) {
-  const sizer = box.firstElementChild, want = Math.min(rows.length, Math.ceil(box.clientHeight / ROW_H) + 8);
-  sizer.style.height = rows.length * ROW_H + 'px';
-  while (sizer.children.length < want) sizer.appendChild(make());
-  while (sizer.children.length > want) sizer.lastChild.remove();
-  const first = Math.max(0, Math.min(rows.length - want, Math.floor(box.scrollTop / ROW_H) - 3));
-  [...sizer.children].forEach((n, i) => { n.style.transform = `translateY(${(first + i) * ROW_H}px)`; fill(n, rows[first + i]); });
-}
-
-const setText = (n, sel, v) => { const c = n.querySelector(sel); if (c.textContent !== v) c.textContent = v; };
-const makeVrow = () => { const d = document.createElement('div'); d.className = 'vrow'; d.innerHTML = '<span class=rk></span><a class=who></a><span class=ttl></span><b class=wr></b><span class=iv></span><span class=pz></span><span class=st></span>'; return d; };
-
-export async function showLeaderboard(slug, t, cur) {
-  const page = $('#page'), [lb, b] = await Promise.all([getLeaderboard(slug), getBounty(slug).catch(() => null)]);
-  if (t !== cur()) return;
-  const prize = new Map(((b && b.rewardsNow) || []).map((r) => [r.place, r.amountUsd]));
-  let rows = lb.rows, q = '';
-  document.title = 'Leaderboard | ' + (b ? b.title : slug);
-  page.innerHTML = `<a class=back href="#/bounty/${encodeURIComponent(slug)}">← ${esc(b ? b.title : slug)}</a>
-<div class=head><div><h1>Leaderboard</h1><p class=muted>${esc(lb.label)}, with its 90% interval. ${lb.live ? 'Scores are provisional until the final heat.' : ''}</p></div>
-<input id=lq type=search placeholder="Filter by handle or title" aria-label="Filter leaderboard"></div>
-<p class=muted id=lcount data-total="${rows.length}"></p>
-<div class="vhead"><span>#</span><span>Entry</span><span></span><span>${esc(lb.label)}</span><span>90% interval</span><span>Prize now</span><span>Status</span></div>
-<div class=vbox tabindex=0 aria-label="Leaderboard rows"><div class=sizer></div></div><p id=lnone class=muted hidden>No entry matches this filter.</p>`;
-  const box = $('.vbox', page);
-  const fill = (n, r) => {
-    const a = n.querySelector('.who'), href = '#/u/' + encodeURIComponent(r.handle);
-    if (a.getAttribute('href') !== href) a.setAttribute('href', href);
-    setText(n, '.rk', '#' + r.rank); setText(n, '.who', r.handle); setText(n, '.ttl', r.title);
-    setText(n, '.wr', lb.key === 'judge' ? pct(r.v) : r.v == null ? '–' : String(r.v));
-    setText(n, '.iv', r.lo == null ? '' : `${pct(r.lo)} – ${pct(r.hi)}`);
-    setText(n, '.pz', r.prize && prize.has(r.prize) ? money(prize.get(r.prize)) : '–');
-    setText(n, '.st', !r.valid ? 'invalid' : r.prov ? 'provisional' : 'final');
+/** Paint only the rows in view (plus a margin) into box; note() is told the window, e.g. "rows 1 to 7 of 457, 13 in the DOM". */
+export function windowed(box, rows, rowH, draw, note) {
+  box.innerHTML = '<div class=vsp><div class=vwin></div></div>';
+  const sp = box.firstChild, win = sp.firstChild;
+  sp.style.height = rows.length * rowH + 'px';
+  let lo = -1, hi = -1;
+  const paint = (force) => {
+    const view = box.clientHeight || 360, top = box.scrollTop;
+    const a = Math.max(0, Math.floor(top / rowH) - 3), b = Math.min(rows.length, Math.ceil((top + view) / rowH) + 3);
+    if (force || a !== lo || b !== hi) { lo = a; hi = b; win.style.transform = `translateY(${a * rowH}px)`; win.innerHTML = rows.slice(a, b).map(draw).join(''); }
+    const first = Math.min(rows.length, Math.floor(top / rowH) + 1), last = Math.min(rows.length, Math.ceil((top + view) / rowH));
+    note(rows.length ? `rows ${first} to ${last} of ${int(rows.length)}, ${hi - lo} in the DOM` : 'no rows');
   };
-  const draw = () => {
-    $('#lcount', page).textContent = `Showing ${Math.min(rows.length, box.querySelectorAll('.vrow').length)} rows in the DOM of ${int(rows.length)}${rows.length !== lb.rows.length ? ' matching (of ' + int(lb.rows.length) + ')' : ''}.`;
-    $('#lnone', page).hidden = rows.length > 0;
-    windowRows(box, rows, fill, makeVrow);
-    $('#lcount', page).textContent = `${box.querySelectorAll('.vrow').length} rows in the DOM of ${int(rows.length)}${rows.length !== lb.rows.length ? ' matching (of ' + int(lb.rows.length) + ')' : ''}.`;
-    $('#lcount', page).dataset.total = rows.length;
+  box.onscroll = () => paint(false);
+  box.scrollTop = 0; paint(true);
+  return () => paint(true);
+}
+
+export const score = (r, key) => (key === 'judge' ? pct(r.v) : r.s ?? '–');
+const range = (r, key) => (key === 'judge' && r.lo != null ? `${(r.lo / 1e4).toFixed(1)}% to ${(r.hi / 1e4).toFixed(1)}%` : '');
+export const prizes = (b) => new Map(b ? b.pay : []);
+
+const profile = (h) => '#/u/' + encodeURIComponent(h);
+/** One leaderboard row; sel marks the highlighted entrant. */
+export const leaderRow = (r, key, pz, sel, full) => `<div class="lrow${r.rank === sel ? ' sel' : ''}" data-rank="${r.rank}" tabindex=0>
+<span class=rk>${r.rank}</span>${avatar(r.img, r.h)}
+<span class=who><a href="${profile(r.h)}">${esc(r.h)}</a>${full ? `<small>${esc(r.t)}</small>` : ''}</span>
+<span class=sc><b class=num>${score(r, key)}</b>${full ? `<small>${range(r, key)}</small>` : ''}</span>
+${full ? `<span class=wdl>${r.w == null ? '–' : `${r.w}-${r.d}-${r.l}`}</span><span class="pz num">${pz.has(r.rank) ? money(pz.get(r.rank)) : '–'}</span>` : ''}</div>`;
+
+/** Leaderboard page for any bounty slug: header, stats, a filterable virtual table and the selected entrant's card. */
+export async function showLeaders(root, slug) {
+  const [lb, board] = await Promise.all([getLeaders(slug), getBoard().catch(() => [])]);
+  const b = board.find((x) => x.slug === slug), pz = prizes(b), rows = lb.rows, lead = rows[0];
+  const games = lead && lead.w != null ? lead.w + lead.d + lead.l : 0;
+  let sel = lead ? lead.rank : 0, shown = rows;
+  const cells = [b && ['Live pot', `<b class=num>${usd(b.pot)}</b>`], b && ['Time left', `<b class=num data-end="${b.end}">${left(Date.parse(b.end) - Date.now())}</b>`],
+    games && ['Judge games', `<b class=num>${games} each</b>`], lead && ['Leader', `<b class=num>@${esc(lead.h)}</b>`]].filter(Boolean);
+  root.innerHTML = `<section class=lbpage><div class=head><div><div class=kick><a href="#/b/${encodeURIComponent(slug)}">${esc(lb.title)}</a></div><h1>Leaderboard</h1></div>
+<div class=reward><div class="big num">${int(rows.length)}</div><small>ranked entries${b ? `, ${b.pay.length} paid places` : ''}</small></div></div>
+<div class=stats style="--c:${cells.length}">${cells.map(([k, v]) => `<div><small>${k}</small>${v}</div>`).join('')}</div>
+<div class=lbgrid><div class=card><h3><label for=lf>Filter by handle</label><span id=note></span></h3>
+<input id=lf type=search placeholder="Handle" autocomplete=off><div class=lhead><span>#</span><span></span><span>Entrant and entry</span><span>${esc(lb.label)}</span><span>W-D-L</span><span>Prize</span></div>
+<div class="vbox lbox" id=lbox></div></div><aside class="card side" id=side></aside></div></section>`;
+  const key = lb.key, note = (t) => (root.querySelector('#note').textContent = t);
+  const side = () => {
+    const r = rows.find((x) => x.rank === sel);
+    root.querySelector('#side').innerHTML = r ? `<h3><span>Selected</span><span>#${r.rank} of ${int(rows.length)}</span></h3><div class=sidehead>${avatar(r.img, r.h, 64)}<div><b class=num>@${esc(r.h)}</b><small>${esc(r.t)}</small></div></div>
+<div class=kv><span>${esc(lb.label)}</span><b class=num>${score(r, key)}</b></div>${range(r, key) ? `<div class=kv><span>90% range</span><b>${range(r, key)}</b></div>` : ''}
+${r.w == null ? '' : `<div class=kv><span>Record</span><b>${r.w}-${r.d}-${r.l}</b></div>`}${pz.has(r.rank) ? `<div class=kv><span>Prize now</span><b class=num>${money(pz.get(r.rank))}</b></div>` : ''}
+${r.at ? `<div class=kv><span>Entered</span><b>${when(r.at)}</b></div>` : ''}<a class=btn href="${profile(r.h)}">Open @${esc(r.h)} profile</a>` : '<p class=none>No entries yet.</p>';
   };
-  box.onscroll = draw; // scroll events already arrive at most once a frame
-  $('#lq', page).oninput = (e) => { q = e.target.value.trim().toLowerCase(); rows = q ? lb.rows.filter((r) => r.handle.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : lb.rows; box.scrollTop = 0; draw(); proof(); };
-  window.pageRefresh = async () => { const nl = await getLeaderboard(slug, true); if (cur() !== t) return; lb.rows = nl.rows; rows = q ? nl.rows.filter((r) => r.handle.toLowerCase().includes(q) || r.title.toLowerCase().includes(q)) : nl.rows; draw(); };
-  draw();
+  const box = root.querySelector('#lbox');
+  const paint = () => windowed(box, shown, 54, (r) => leaderRow(r, key, pz, sel, true), note);
+  let repaint = paint(); side();
+  root.querySelector('#lf').oninput = (e) => { const q = e.target.value.trim().toLowerCase(); shown = q ? rows.filter((r) => r.h.toLowerCase().includes(q)) : rows; repaint = paint(); };
+  box.onclick = (e) => { const el = e.target.closest('.lrow'); if (!el || e.target.closest('a')) return; sel = +el.dataset.rank; repaint(); side(); };
+  window.__ready = true;
 }
 
-const link = (href, text) => { const u = safeUrl(href); return u ? `<a href="${esc(u)}" rel="noopener noreferrer" target=_blank>${esc(text)}</a>` : ''; };
-
-export async function showProfile(handle, t, cur) {
-  const page = $('#page');
-  let p;
-  try { p = await getProfile(handle); } catch (e) {
-    if (t !== cur()) return;
-    page.innerHTML = `<a class=back href="#/">← Board</a><div class=card><h1>No profile “${esc(handle)}”</h1><p class=muted>make.fun has no public account with that handle (${esc(e.message)}).</p></div>`;
-    return;
-  }
-  if (t !== cur()) return;
-  document.title = (p.display_name || p.handle) + ' | make.fun bounties';
-  const r = p.record || {}, sols = p.solutions || [], pay = p.payouts || [];
-  const links = [p.github_login && link('https://github.com/' + encodeURIComponent(p.github_login), 'GitHub'), p.x && link(/^https?:/.test(p.x) ? p.x : 'https://x.com/' + encodeURIComponent(String(p.x).replace(/^@/, '')), 'X'), p.wallet && link(p.wallet.explorer_url, 'Wallet'), p.discord && esc(p.discord)].filter(Boolean);
-  const av = p.avatar && /^\/api\//.test(p.avatar) ? `<img class=av src="${API.replace('/api', '')}${esc(p.avatar)}" alt="" width=56 height=56>` : `<span class=av aria-hidden=true>${esc(p.handle[0].toUpperCase())}</span>`;
-  const stat = (k, v) => `<div class=tile><span class=lbl>${k}</span><b class=big>${esc(v)}</b></div>`;
-  const solRow = (s) => `<li><a class=st1 href="#/bounty/${encodeURIComponent(s.competition.slug)}">${esc(s.title)}</a><span class=muted>${esc(s.competition.title)} · ${utc(s.entered_at)}</span><span class=num>${s.placement ? '#' + s.placement : s.score ? esc(s.score.display) : '–'}${s.prize_usd ? ' · ' + money(s.prize_usd) : ''}</span></li>`;
-  let shown = 12;
-  page.innerHTML = `<a class=back href="#/">← Board</a>
-<div class="head prof">${av}<div><h1>${esc(p.display_name || p.handle)}</h1><p class=muted>@${esc(p.handle)} · joined ${utc(p.joined_at)}${p.house ? ' · house account' : ''}</p>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}<p class=links>${links.join(' ')}</p></div></div>
-<div class=tiles>${stat('Entered', int(r.competitions_entered))}${stat('Placed', int(r.competitions_placed))}${stat('Won', int(r.competitions_won))}${stat('Prizes', money(r.prize_usd))}</div>
-<div class=card><h2>Entries <span class=muted>${sols.length}</span></h2><ul class=list id=sols data-total="${sols.length}">${sols.slice(0, shown).map(solRow).join('') || '<li class=muted>No entries yet.</li>'}</ul><button id=more type=button ${sols.length > shown ? '' : 'hidden'}>Show more entries</button></div>
-<div class=card><h2>Payouts <span class=muted>${pay.length}</span></h2><ul class=list>${pay.map((x) => `<li><span>${esc(x.competition ? x.competition.title : '')}</span><span class=muted>${utc(x.paid_at)} · place #${x.place}</span><span class=num>${money(x.amount_usd)} ${link(x.explorer_url, 'tx') }</span></li>`).join('') || '<li class=muted>No payouts yet.</li>'}</ul></div>`;
-  $('#more', page).onclick = (e) => { shown += 12; $('#sols', page).innerHTML = sols.slice(0, shown).map(solRow).join(''); e.target.hidden = sols.length <= shown; proof(); };
+/** Profile page: prize money, record, rank and the entries list. */
+export async function showProfile(root, handle) {
+  let p, rk;
+  try { [p, rk] = await getProfile(handle); } catch { root.innerHTML = `<p class=none>No profile called “${esc(handle)}”.</p>${finder()}`; window.__ready = true; return; }
+  const r = p.rec, stat = (k, v) => `<div><small>${k}</small><b class=num>${int(v)}</b></div>`;
+  root.innerHTML = `<section class=pro><div class=who>${avatar(p.img, p.h, 72)}<div><div class=kick>Profile${p.joined ? ` · joined ${day(p.joined)}` : ''}</div><h1>@${esc(p.h)}</h1>${p.name ? `<div class=kick>${esc(p.name)}</div>` : ''}</div></div>
+<div class=won><span class=kick>Prize money won</span><span class="num bigfig">${usd(r.prize_usd || 0)}</span></div>
+<div class=g4>${stat('Entered', r.competitions_entered)}${stat('Placed', r.competitions_placed)}${stat('Won', r.competitions_won)}${stat('Podiums', r.podium_finishes)}</div>
+${rk && rk.rank ? `<p class=rank>Ranked <b class=num>#${int(rk.rank)}</b> of ${int(rk.of)} by wins</p>` : ''}
+<div class=card><h3><span>Entries</span><span>${Math.min(40, p.sols.length)} of ${int(p.sols.length)}</span></h3>
+${p.sols.slice(0, 40).map((s) => `<a class=sol href="#/b/${encodeURIComponent(s.slug)}/leaders"><span><b>${esc(s.t)}</b><small>${esc(s.ct)}</small></span><span class="res num">${s.place ? '#' + s.place : esc(s.st)}${s.prize ? `<small>${money(s.prize)}</small>` : ''}</span></a>`).join('') || '<p class=none>No entries yet.</p>'}</div>
+${finder()}</section>`;
+  window.__ready = true;
 }
+export const finder = () => `<form class=find onsubmit="location.hash='#/u/'+encodeURIComponent(this.h.value.trim());return false"><label>Look up a handle <input name=h autocomplete=off required></label><button>Open</button></form>`;

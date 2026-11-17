@@ -1,60 +1,91 @@
-// Data layer: one shared, ETag-revalidated, bounded cache over make.fun's public API, plus formatting helpers.
-export const API = 'https://make.fun/api';
-export const stats = { req: 0, same: 0, mem: 0, bytes: 0, last: '' };
-const MAX_ENTRIES = 8, FRESH_MS = 15000;
-const cache = new Map(), flight = new Map();
+// Wanted · data layer. One small cache over make.fun's public API that revalidates by ETag, the counters the
+// evidence strip prints, compact shapes for each endpoint, and the formatters every view shares.
+export const ORIGIN = 'https://make.fun';
+const API = ORIGIN + '/api';
 
-/** GET path once at a time (shared in-flight), from memory while fresh, else a revalidating read; a matching ETag keeps the parsed shape and skips the body. */
-export function revalidate(path, shape = (x) => x, force = false) {
-  const hit = cache.get(path);
-  if (hit && !force && Date.now() - hit.at < FRESH_MS) { stats.mem++; cache.delete(path); cache.set(path, hit); return Promise.resolve(hit.v); }
+/** What this view has cost so far. reset() starts a fresh count on every navigation. */
+export const ev = { req: 0, same: 0, mem: 0, img: 0, at: 0 };
+export const reset = () => { ev.req = ev.same = ev.mem = ev.img = 0; };
+
+const MEM_MS = 20000, KEEP = 6;
+const mem = new Map(), flight = new Map();
+
+/**
+ * GET path through the cache. Fresh entries come from memory (counted), stale ones are asked again: the browser
+ * sends If-None-Match itself, and a body whose ETag matches the stored one is counted as unchanged and dropped.
+ * A failed network read serves the stale copy if there is one.
+ */
+function get(path, shape, force) {
+  const hit = mem.get(path);
+  if (hit && !force && Date.now() - hit.at < MEM_MS) { ev.mem++; ev.at = hit.at; return Promise.resolve(hit.v); }
   if (flight.has(path)) return flight.get(path);
   const p = (async () => {
-    stats.req++;
-    // The API sends cache-control: no-cache + ETag, so the browser's own HTTP cache revalidates with If-None-Match (a hand-set header gets a 304 without CORS headers and fails).
+    ev.req++;
     let r;
-    try { r = await fetch(API + path); } catch (e) { if (hit) { stats.last = 'stale'; return hit.v; } throw e; }
+    try { r = await fetch(API + path); } catch (e) { if (hit) return hit.v; throw e; }
+    if (!r.ok) { if (hit) return hit.v; throw new Error('HTTP ' + r.status); }
     const tag = r.headers.get('etag');
-    if (r.ok && hit && tag && tag === hit.etag) { r.body && r.body.cancel(); stats.same++; stats.last = 'unchanged'; hit.at = Date.now(); return hit.v; }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const text = await r.text();
-    stats.bytes += text.length; stats.last = 'changed';
-    const v = shape(JSON.parse(text));
-    cache.delete(path); cache.set(path, { v, etag: tag, at: Date.now() });
-    while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
+    if (hit && tag && tag === hit.tag) { r.body && r.body.cancel(); ev.same++; hit.at = ev.at = Date.now(); return hit.v; }
+    const v = shape(await r.json());
+    ev.at = Date.now(); mem.delete(path); mem.set(path, { v, tag, at: ev.at });
+    while (mem.size > KEEP) mem.delete(mem.keys().next().value);
     return v;
   })().finally(() => flight.delete(path));
   flight.set(path, p);
   return p;
 }
-export const cacheSize = () => cache.size;
 
-const num = (x) => (x == null ? 0 : Number(x));
-const live = (b) => b.status === 'open' && Date.parse(b.deadline) > Date.now();
-export const getBoard = (force) => revalidate('/competitions?status=open&activity=times', (d) => d.items.filter(live), force);
-export const getBounty = (slug, force) => revalidate('/competitions/' + encodeURIComponent(slug), (b) => b, force);
-export const getProfile = (h, force) => revalidate('/profiles/' + encodeURIComponent(h), (p) => p, force);
-/** Leaderboard kept compact: one small object per entry, the 1 MB+ body is dropped after parsing. */
-export const getLeaderboard = (slug, force) => revalidate('/competitions/' + encodeURIComponent(slug) + '/leaderboard', (d) => {
-  const k = d.rank_key || 'judge';
-  const rows = d.entries.map((e) => ({ rank: e.rank, handle: e.handle, title: e.title || '', v: e.values[k], lo: e.values[k + '_low'], hi: e.values[k + '_high'], prov: !!(e.judge && e.judge.provisional), prize: e.prize_rank, id: e.submission_id, valid: e.values.valid !== 0 }));
-  const col = d.columns.find((c) => c.key === k);
-  return { key: k, label: col ? col.title : 'Score', rows, live: d.phase && d.phase.scores === 'live' };
+const n = (x) => (x == null || x === '' ? 0 : Number(x));
+const bounty = (b) => ({
+  slug: b.slug, title: b.title, cat: b.category || '', skills: b.skills || [], about: b.summary || '',
+  end: b.deadline, start: b.publishedAt, status: b.status, base: n(b.rewardAmount), pot: n(b.potUsd ?? b.rewardAmount),
+  fee: b.entryFeeUsd == null ? 0 : n(b.entryFeeUsd), payers: n(b.entryFeePayers), entries: n(b.submissionCount),
+  pay: (b.rewardsNow || Object.entries(b.rewards || {}).map(([place, amountUsd]) => ({ place, amountUsd }))).map((r) => [n(r.place), n(r.amountUsd)]),
+});
+
+export const getBoard = (force) => get('/competitions?status=open&activity=times',
+  (d) => d.items.map(bounty).filter((b) => b.status === 'open' && Date.parse(b.end) > Date.now()), force);
+export const getEnded = (force) => get('/competitions?status=resolved', (d) => d.items.map(bounty), force);
+
+const row = (x, full) => ({
+  rank: x.rank, h: x.handle, t: x.title || '', prize: x.prize_rank,
+  img: x.image || '', v: full ? x.values : x.value,
+});
+export const getLeaders = (slug, force) => get('/competitions/' + encodeURIComponent(slug) + '/leaderboard?rows=first', (d) => {
+  const key = d.rank_key || 'judge', col = (d.columns || []).find((c) => c.key === key);
+  const head = d.entries.map((x) => {
+    const j = x.judge || {};
+    return { ...row(x), s: x.display && x.display[key], v: x.values[key], lo: x.values[key + '_low'], hi: x.values[key + '_high'], w: j.wins, d: j.draws, l: j.losses, at: x.received_at };
+  });
+  const tail = (d.rest || []).map((x) => ({ ...row(x), s: x.display, v: x.value, lo: x.interval && x.interval.low, hi: x.interval && x.interval.high }));
+  return { title: d.competition.title, key, label: col ? col.title : 'Score', rows: head.concat(tail) };
 }, force);
 
+export const getProfile = (h) => Promise.all([
+  get('/profiles/' + encodeURIComponent(h), (p) => ({
+    h: p.handle, name: p.display_name, img: p.image || '', joined: p.joined_at, rec: p.record || {},
+    sols: (p.solutions || []).map((s) => ({ t: s.title, slug: s.competition.slug, ct: s.competition.title, st: s.competition.status, place: s.placement, prize: s.prize_usd, at: s.entered_at })),
+  })),
+  get('/rankings/' + encodeURIComponent(h), (r) => ({ rank: r.account && r.account.rank, of: r.total })).catch(() => null),
+]);
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-export const money = (x) => '$' + num(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const int = (x) => num(x).toLocaleString('en-US');
+export const int = (x) => n(x).toLocaleString('en-US');
+export const money = (x) => '$' + n(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** A whole-dollar figure when there are no cents, else two decimals. */
+export const usd = (x) => (Number.isInteger(n(x)) ? '$' + int(x) : money(x));
 export const pct = (m) => (m == null ? '–' : (m / 1e4).toFixed(2) + '%');
+export const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }) + ' UTC';
+export const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 export function left(ms) {
   if (ms <= 0) return 'closed';
   const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-  return d ? `${d}d ${h}h ${m}m` : `${h}h ${m}m ${s % 60}s`;
+  return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`;
 }
-export const utc = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', hour12: false }) + ' UTC';
-/** Only http(s) links survive; anything else (javascript:, data:) returns ''. */
-export function safeUrl(u) {
-  try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : ''; } catch { return ''; }
-}
-/** decodeURIComponent that never throws: a malformed escape returns null. */
-export function unhash(s) { try { return decodeURIComponent(s); } catch { return null; } }
+export const unhash = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
+
+/** Avatar box: the initial always sits underneath, the image only for make.fun's own avatar paths (set crossOrigin before src). */
+export const avatar = (src, name, px = 28) => {
+  const ok = typeof src === 'string' && src.startsWith('/api/avatars/');
+  return `<span class=av style="--s:${px}px" data-i="${esc((name || '?')[0].toUpperCase())}">${ok ? `<img crossorigin=anonymous loading=lazy decoding=async alt="" width=${px} height=${px} src="${ORIGIN + esc(src)}">` : ''}</span>`;
+};
