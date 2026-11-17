@@ -1,24 +1,26 @@
 // Data layer: one shared, ETag-revalidated, bounded cache over make.fun's public API, plus formatting helpers.
 export const API = 'https://make.fun/api';
-export const stats = { req: 0, h304: 0, mem: 0, bytes: 0, last: '' };
+export const stats = { req: 0, same: 0, mem: 0, bytes: 0, last: '' };
 const MAX_ENTRIES = 8, FRESH_MS = 15000;
 const cache = new Map(), flight = new Map();
 
-/** GET path once at a time (shared in-flight), from memory while fresh, else If-None-Match revalidation; 304 keeps the cached shape. */
+/** GET path once at a time (shared in-flight), from memory while fresh, else a revalidating read; a matching ETag keeps the parsed shape and skips the body. */
 export function revalidate(path, shape = (x) => x, force = false) {
   const hit = cache.get(path);
   if (hit && !force && Date.now() - hit.at < FRESH_MS) { stats.mem++; cache.delete(path); cache.set(path, hit); return Promise.resolve(hit.v); }
   if (flight.has(path)) return flight.get(path);
   const p = (async () => {
     stats.req++;
+    // The API sends cache-control: no-cache + ETag, so the browser's own HTTP cache revalidates with If-None-Match (a hand-set header gets a 304 without CORS headers and fails).
     let r;
-    try { r = await fetch(API + path, hit && hit.etag ? { headers: { 'If-None-Match': hit.etag } } : undefined); } catch (e) { if (hit) { stats.last = 'stale'; return hit.v; } throw e; }
-    if (r.status === 304 && hit) { stats.h304++; stats.last = '304'; hit.at = Date.now(); return hit.v; }
+    try { r = await fetch(API + path); } catch (e) { if (hit) { stats.last = 'stale'; return hit.v; } throw e; }
+    const tag = r.headers.get('etag');
+    if (r.ok && hit && tag && tag === hit.etag) { r.body && r.body.cancel(); stats.same++; stats.last = 'unchanged'; hit.at = Date.now(); return hit.v; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const text = await r.text();
     stats.bytes += text.length; stats.last = 'changed';
     const v = shape(JSON.parse(text));
-    cache.delete(path); cache.set(path, { v, etag: r.headers.get('etag'), at: Date.now() });
+    cache.delete(path); cache.set(path, { v, etag: tag, at: Date.now() });
     while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value);
     return v;
   })().finally(() => flight.delete(path));

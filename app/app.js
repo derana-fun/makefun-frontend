@@ -194,7 +194,7 @@ export async function proof() {
   const z = await S.size;
   $('#proof').innerHTML = `<b>For the judge, measured live:</b>
 <span><b>1 Works</b> 4 surfaces: board, bounty, leaderboard, profile · app.js, lists.js, data.js</span>
-<span><b>2 Fast</b> ${stats.req} API requests, ${stats.h304} revalidated by ETag (304), ${stats.mem} from memory, ${cacheSize()} cached · ${rows} of ${total} rows in DOM</span>
+<span><b>2 Fast</b> ${stats.req} API requests, ${stats.same} unchanged by ETag (body skipped), ${stats.mem} from memory, ${cacheSize()} cached · ${rows} of ${total} rows in DOM</span>
 <span><b>3 Small</b> first load ${z.first} B gzip in 1 file · ${z.later} B more by import()</span>
 <span><b>4 Easy</b> text contrast ${contrast()}:1 min · ${ok} of ${ctl.length} controls ≥ 44 px</span>`;
   document.documentElement.style.setProperty('--proof', $('#proof').offsetHeight + 'px');

@@ -21,11 +21,12 @@ let tabs = []; for (let i = 0; i < 80 && !tabs.some((t) => t.type === 'page'); i
 const ws = new WebSocket(tabs.find((t) => t.type === 'page').webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0; const pend = new Map();
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } };
+ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') console.log('CONSOLE ERROR', d.params.entry.text, d.params.entry.url || ''); if (d.method === 'Runtime.exceptionThrown') console.log('EXCEPTION', JSON.stringify(d.params.exceptionDetails).slice(0, 300)); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } };
 const cdp = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pend.set(i, (d) => (d.error ? rej(new Error(d.error.message)) : res(d.result))); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async (e) => (await cdp('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result.value;
 const ready = async () => { for (let i = 0; i < 300; i++) { if (await ev('window.__shotReady === true')) return; await sleep(200); } throw new Error('not ready'); };
 
+await cdp('Log.enable'); await cdp('Runtime.enable');
 for (const s of shots) {
   if (only && !s.file.startsWith(only)) continue;
   await cdp('Emulation.setDeviceMetricsOverride', { width: s.w, height: s.h, deviceScaleFactor: 1, mobile: !!s.mobile });
@@ -38,7 +39,7 @@ for (const s of shots) {
   if (s.refresh) { await sleep(wait * 1000); await ev(`document.querySelector('#refresh').click()`); await sleep(2500); }
   if (!s.mobile && s.path.endsWith('leaderboard')) { await ev(`document.querySelector('.vbox').scrollTop = 0`); await sleep(300); }
   const errs = await ev('0');
-  const { data } = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 82 });
+  const { data } = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 72 });
   writeFileSync(join(out, s.file), Buffer.from(data, 'base64'));
   console.log('wrote', s.file, Buffer.from(data, 'base64').length);
 }
