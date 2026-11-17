@@ -71,9 +71,9 @@ for (const shot of shots) {
     await sleep(100);
     await ready();
   }
-  await sleep(600); // let avatars finish decoding
+  await sleep(1200); // let avatars finish decoding
   const format = shot.file.endsWith('.png') ? 'png' : 'jpeg';
-  const { data } = await send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? 82 : undefined }, sessionId);
+  const { data } = await send('Page.captureScreenshot', { format, quality: format === 'jpeg' ? 70 : undefined }, sessionId);
   writeFileSync(join(out, shot.file), Buffer.from(data, 'base64'));
   console.log(`${shot.file}  ${shot.path}  ${width}x${height}@${scale}`);
   await send('Target.closeTarget', { targetId });

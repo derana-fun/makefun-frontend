@@ -12,6 +12,8 @@ const routes = [
   [/^\/u\/([^/]+)$/, 'profile', () => import('./profile.js')],
   [/^/, 'board', () => import('./board.js')],
 ];
+// The stylesheet is a file of its own so the first load stays small; the first route waits for it, so nothing paints unstyled.
+const css = new Promise((done) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/style.css', onload: done, onerror: done })));
 const main = document.getElementById('app'), wide = matchMedia('(min-width: 1000px)');
 let pageNav, paneNav, turns = 0;
 
@@ -63,6 +65,7 @@ async function route() {
   const [pattern, name, load] = routes.find(([re]) => re.test(path));
   const param = decodeURIComponent(path.match(pattern)[1] ?? '');
   try {
+    await css;
     (await import('./lib/etag-cache.js')).resetViewStats();
     if (wide.matches && (name === 'board' || name === 'bounty')) await openPane(param);
     else await openPage(name, load, param);

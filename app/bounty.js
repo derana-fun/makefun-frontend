@@ -2,9 +2,9 @@
 // (places paying the same grouped into one row, each with its share of the entry fees), its dates, then the
 // description and the rules folded away. On a wide screen it fills the board's side pane; on a phone it is a page.
 // One request (?submissions=summary leaves out the entry list), shared with the leaderboard through lib/etag-cache.js.
-import { api, watch } from './lib/etag-cache.js';
+import { api, revalidateWithEtag, watch } from './lib/etag-cache.js';
 import { markdown } from './lib/markdown.js';
-import { countdown, date, esc, money, tickClocks } from './lib/ui.js';
+import { avatar, countdown, date, esc, money, tickClocks } from './lib/ui.js';
 
 /** Open by deadline, not by status: a bounty past its deadline may read open until its results publish. */
 export function stage(b) {
@@ -39,9 +39,25 @@ function timeline(b) {
     .join('')}</dl></div>`;
 }
 
+/** The five best entries, from the leaderboard read the leaderboard page reuses: rank, entry, judge win rate. */
+function topFive(board) {
+  const key = board?.rank_key;
+  const rows = (board?.entries ?? []).slice(0, 5);
+  if (!rows.length) return '';
+  return `<h3>Leaderboard, top 5</h3><table><tbody>${rows
+    .map((e) => `<tr><td class="num"><b>${e.rank}</b></td><td><a class="who" href="#/u/${encodeURIComponent(e.handle)}">${avatar(e.image, e.handle, 22)}<b>@${esc(e.handle)}</b></a></td><td class="r num"><b>${e.values?.[key] == null ? '–' : (e.values[key] / 1e4).toFixed(1) + '%'}</b></td></tr>`)
+    .join('')}</tbody></table>`;
+}
+
 export async function render(target, slug, signal) {
   const asPage = target.id === 'app';
-  let latest;
+  let latest, board;
+  // Read beside the bounty, not before it: the pane paints first and the top 5 fills in when this lands.
+  const top = revalidateWithEtag(api.leaderboard(slug)).then((b) => {
+    board = b;
+    const slot = target.querySelector('.top');
+    if (slot && !signal.aborted) slot.innerHTML = topFive(b);
+  }, () => {});
   await watch(api.bounty(slug), (b) => {
     if (signal.aborted) return;
     latest = b;
@@ -61,8 +77,9 @@ export async function render(target, slug, signal) {
         <a class="btn field" href="#/bounty/${encodeURIComponent(b.slug)}/leaderboard">Leaderboard, ${b.submissionCount.toLocaleString()} entries</a>
       </div>
       ${fees ? `<p class="label">${money(b.rewardAmount)} reward plus ${money(fees)} paid in entry fees so far.</p>` : ''}
-      ${timeline(b)}
+      <div class="top">${topFive(board)}</div>
       <h3>Rewards</h3>${rewardsTable(b.rewardsNow)}
+      ${timeline(b)}
       <details${asPage ? ' open' : ''}><summary>Description</summary><div class="prose">${markdown(b.description)}</div></details>
       ${b.rules ? `<details><summary>Full rules</summary><div class="prose">${markdown(b.rules)}</div></details>` : ''}`;
     target.innerHTML = asPage
@@ -70,5 +87,6 @@ export async function render(target, slug, signal) {
       : body;
   });
   tickClocks();
+  await top;
   return latest;
 }
